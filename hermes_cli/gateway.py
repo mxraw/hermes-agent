@@ -5071,7 +5071,7 @@ def _openbsd_profile() -> str:
 def _openbsd_require_system_root(action: str) -> None:
     """Same rule as Linux: ``--system`` is a root-installed boot service, not a root gateway."""
     if os.geteuid() != 0:  # windows-footgun: ok — OpenBSD system scope, same gate as systemd
-        raise SystemScopeRequiresRootError(f"System gateway {action} requires root. Re-run with sudo.", action)
+        raise SystemScopeRequiresRootError(f"System gateway {action} requires root. Re-run with doas.", action)
 
 
 def _openbsd_scope(system: bool, run_as_user: str | None) -> tuple[str | None, str, str]:
