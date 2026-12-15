@@ -1033,6 +1033,20 @@ def test_openbsd_fstat_holder_parsing(monkeypatch):
     assert holders._openbsd_fstat_holder_pids("/tmp/state.db", 74515) == [999]
 
 
+def test_openbsd_holder_count_sees_a_live_sqlite_connection(tmp_path):
+    import sqlite3
+    from persistence.sqlite._state.dbfile import count_db_holders
+
+    path = tmp_path / "state.db"
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute("CREATE TABLE t (x INTEGER)")
+        conn.commit()
+        assert count_db_holders(path) >= 1
+    finally:
+        conn.close()
+
+
 def test_openbsd_holder_count_uses_fstat(monkeypatch, tmp_path):
     import types
     from persistence.sqlite._state import dbfile, holders
