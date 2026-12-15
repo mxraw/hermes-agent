@@ -481,6 +481,8 @@ def test_install_openbsd_disabled_does_not_prepare_logs(monkeypatch, tmp_path):
     home = str(tmp_path / ".hermes")
     monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, home, "default"))
     monkeypatch.setattr(gw, "_prepare_openbsd_logs", lambda *args: pytest.fail("must not create logs"))
+    monkeypatch.setattr(gw, "_openbsd_gateway_command_for",
+                        lambda target: pytest.fail("must not resolve a command"))
     monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed", lambda *args, **kwargs: False)
     gw._install_openbsd_from_cli(system=False, start_now=False, start_on_login=False)
     assert not (tmp_path / ".hermes" / "logs").exists()
