@@ -234,7 +234,7 @@ def ensure_gateway_service(context: str = "setup", *, interactive: bool = False,
         gw.print_info("Run hermes gateway run as the container main process; use a Docker restart policy for persistence.")
         return False
     supports_systemd = gw.supports_systemd_services()
-    if not (supports_systemd or gw.is_macos() or gw.is_windows()):
+    if not (supports_systemd or gw.is_macos() or gw.is_windows() or gw.is_openbsd()):
         gw.print_info("No supported service manager found. Run: hermes gateway run")
         return False
     try:
@@ -256,6 +256,8 @@ def ensure_gateway_service(context: str = "setup", *, interactive: bool = False,
                 gw.systemd_install(force=False, non_interactive=True)
             elif gw.is_macos():
                 gw.launchd_install(force=False)
+            elif gw.is_openbsd():
+                gw._install_openbsd_from_cli(system=False, start_now=False)
             else:
                 # Setup's default-ON offer never springs a UAC prompt: non-admin falls back to Startup.
                 gw._gw_windows().install(force=False, start_now=True, start_on_login=True, offer_elevation=False)
@@ -268,6 +270,8 @@ def ensure_gateway_service(context: str = "setup", *, interactive: bool = False,
             gw.systemd_start()
         elif gw.is_macos():
             gw.launchd_start()
+        elif gw.is_openbsd():
+            gw._service_call("openbsd", "start", False)
         else:
             gw._gw_windows().start()
         gw.print_success("Hermes is running in the background (routines and phone connections).")
