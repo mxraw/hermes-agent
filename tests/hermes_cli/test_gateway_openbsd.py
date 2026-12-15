@@ -1004,6 +1004,31 @@ def test_gateway_cli_help_describes_platform_neutral_system_scope():
     assert "systemd/launchd" not in out.getvalue()
 
 
+def test_openbsd_fstat_holder_parsing(monkeypatch):
+    from types import SimpleNamespace
+    from persistence.sqlite._state import holders
+
+    output = (
+        "USER     CMD          PID   FD MOUNT        INUM  MODE          R/W    SZ|DV NAME\n"
+        "raw      python3.14 74515    3 /tmp         1641  -rw-------    rwe     8192 /tmp/state.db\n"
+        "raw      python3.14 74515    4 /tmp         1642  -rw-------    rwe        0 /tmp/state.db-wal\n"
+        "raw      hermes       999    5 /tmp         1643  -rw-------    rwe     8192 /tmp/state.db\n"
+    )
+    monkeypatch.setattr(holders.subprocess, "run",
+                        lambda *a, **k: SimpleNamespace(returncode=0, stdout=output, stderr=""))
+    assert holders._openbsd_fstat_holder_pids("/tmp/state.db", 74515) == [999]
+
+
+def test_openbsd_fstat_holder_parsing_fails_closed(monkeypatch):
+    from types import SimpleNamespace
+    from persistence.sqlite._state import holders
+
+    monkeypatch.setattr(holders.subprocess, "run",
+                        lambda *a, **k: SimpleNamespace(returncode=1, stdout="", stderr="permission denied"))
+    with pytest.raises(OSError, match="permission denied"):
+        holders._openbsd_fstat_holder_pids("/tmp/state.db", 1)
+
+
 def test_status_host_kind_is_openbsd(monkeypatch):
     import hermes_cli.gateway as gw
 
