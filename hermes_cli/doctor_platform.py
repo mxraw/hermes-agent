@@ -1006,6 +1006,14 @@ def _repair_command_link(
     f.fixed += 1
 
 
+def _is_openbsd_package_layout(project_root: Path) -> bool:
+    """True when the running code is the installed site-packages tree, not a checkout/test fixture."""
+    try:
+        return Path(__file__).resolve().parent.parent == Path(project_root).resolve()
+    except OSError:
+        return False
+
+
 @doctor_check()
 def _check_command_installation(should_fix: bool, f: Finding) -> None:
     """Check the install-owned launch contract without replacing custom commands."""
@@ -1024,7 +1032,7 @@ def _check_command_installation(should_fix: bool, f: Finding) -> None:
             check_warn(f"Hermes command not on PATH ({method}-managed)")
             f.manual_issues.append(_python_repair_hint())
         return
-    if sys.platform.startswith("openbsd") and method == "unknown":
+    if sys.platform.startswith("openbsd") and method == "unknown" and _is_openbsd_package_layout(PROJECT_ROOT):
         command = shutil.which("hermes")
         if command:
             check_ok(f"Hermes command installed by the OpenBSD package ({command})")

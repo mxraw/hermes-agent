@@ -773,7 +773,9 @@ def test_doctor_accepts_an_openbsd_packaged_command(monkeypatch, tmp_path, capsy
     from hermes_cli import doctor, doctor_platform
 
     project = tmp_path / "site-packages"
-    project.mkdir()
+    (project / "hermes_cli").mkdir(parents=True)
+    (project / "hermes_cli" / "doctor_platform.py").write_text("", encoding="utf-8")
+    monkeypatch.setattr(doctor_platform, "__file__", str(project / "hermes_cli" / "doctor_platform.py"))
     monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
     monkeypatch.setattr(doctor, "PROJECT_ROOT", project)
     monkeypatch.setattr("hermes_cli.config.detect_install_method", lambda root: "unknown")
