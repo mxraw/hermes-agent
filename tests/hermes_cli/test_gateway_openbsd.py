@@ -451,6 +451,23 @@ def test_quiet_start_does_not_print_when_already_running(monkeypatch, capsys):
     assert capsys.readouterr().out == ""
 
 
+def test_start_reaps_the_background_child(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import hermes_cli.gateway as gw
+
+    home = tmp_path / ".hermes"
+    child = SimpleNamespace(pid=4242, wait=lambda: None)
+    reaped = []
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, str(home), "default"))
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda *args, **kwargs: None)
+    monkeypatch.setattr(gw, "_openbsd_gateway_command_for", lambda target: [_BINARY, "gateway", "run"])
+    monkeypatch.setattr(gw.subprocess, "Popen", lambda *args, **kwargs: child)
+    monkeypatch.setattr("hermes_cli._subprocess_compat.reap_in_background",
+                        lambda proc: reaped.append(proc))
+    gw._openbsd_start_gateway(announce=False)
+    assert reaped == [child]
+
+
 def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path, capsys):
     import builtins
     import hermes_cli.gateway as gw
