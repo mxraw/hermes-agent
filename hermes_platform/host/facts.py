@@ -183,11 +183,12 @@ HW_MODEL = 2
 HW_PHYSMEM64 = 19
 
 
+@functools.cache
 def _openbsd_libc():
     import ctypes
     import ctypes.util
 
-    libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
+    libc = ctypes.CDLL(ctypes.util.find_library("c") or None, use_errno=True)
     libc.sysctl.argtypes = [
         ctypes.POINTER(ctypes.c_int), ctypes.c_uint, ctypes.c_void_p,
         ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p, ctypes.c_size_t,
