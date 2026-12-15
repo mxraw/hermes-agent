@@ -376,7 +376,7 @@ def start_existing_gateway_service(service: ExistingService, *, deadline: float)
             raise RuntimeStartError("service_identity_unverified")
         token = set_hermes_home_override(service.home)
         try:
-            gw._openbsd_start_gateway()
+            gw._openbsd_start_gateway(announce=False)
         except (OSError, ValueError) as exc:
             raise RuntimeStartError("service_start_failed") from exc
         finally:
