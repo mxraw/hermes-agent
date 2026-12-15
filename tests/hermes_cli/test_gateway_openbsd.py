@@ -734,6 +734,10 @@ def test_gateway_cli_help_describes_platform_neutral_system_scope():
     text = out.getvalue()
     assert "Linux system-level" not in text
     assert "system-level service (starts at boot)" in text
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), pytest.raises(SystemExit):
+        parser.parse_args(["gateway", "start", "--help"])
+    assert "systemd/launchd" not in out.getvalue()
 
 
 def test_status_host_kind_is_openbsd(monkeypatch):
