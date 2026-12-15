@@ -324,6 +324,16 @@ def test_status_host_kind_is_openbsd(monkeypatch):
     assert gw._status_host_kind() == "openbsd"
 
 
+def test_stopped_hints_only_offer_install_when_no_boot_line_exists():
+    import hermes_cli.gateway as gw
+
+    installed = gw._status_stopped_hints("openbsd", True)
+    missing = gw._status_stopped_hints("openbsd", False)
+    assert any("gateway start" in line for line in installed)
+    assert not any("gateway install" in line for line in installed)
+    assert any("gateway install" in line for line in missing)
+
+
 def test_runtime_snapshot_reports_openbsd_crontab_service(monkeypatch):
     import hermes_cli.gateway as gw
 
