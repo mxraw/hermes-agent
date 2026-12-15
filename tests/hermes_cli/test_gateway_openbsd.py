@@ -153,6 +153,16 @@ def test_uninstall_of_absent_line_does_not_write():
     assert calls == [["crontab", "-l"]]
 
 
+def test_crontab_read_errors_get_actionable_gateway_guidance():
+    from hermes_cli.gateway_command_errors import explain_service_failure
+    from hermes_cli.gateway_openbsd import CrontabReadError
+
+    lines = explain_service_failure(CrontabReadError("crontab: permission denied"))
+    assert lines is not None
+    assert "crontab" in lines[0].lower()
+    assert any("permission denied" in line for line in lines)
+
+
 def test_boot_line_profile_finds_only_the_matching_home():
     line = render_cron_line([_BINARY, "gateway", "run"], _HOME, "default")
 
