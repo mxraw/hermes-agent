@@ -273,6 +273,43 @@ def test_cmd_restart_uses_openbsd_backend_without_crontab(monkeypatch):
     assert calls == [("openbsd", "restart", False)]
 
 
+def test_cmd_restart_all_keeps_the_all_path_on_openbsd(monkeypatch):
+    import argparse
+    import hermes_cli.gateway as gw
+
+    args = argparse.Namespace(system=False, all=True, force=False, detach=False)
+    service_calls = []
+    all_calls = []
+    monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *args: None)
+    monkeypatch.setattr("hermes_cli.gateway_profile_lifecycle.profile_lifecycle", lambda *args: False)
+    monkeypatch.setattr(gw, "_guard_named_profile_under_multiplexer", lambda **kwargs: None)
+    monkeypatch.setattr("hermes_cli.gateway_lifecycle_guards.refuse_while_sessions_live", lambda *args: None)
+    monkeypatch.setattr(gw, "_dispatch_all_via_service_manager_if_s6", lambda *args: False)
+    monkeypatch.setattr(gw, "_dispatch_via_service_manager_if_s6", lambda *args: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "_service_call", lambda *args: service_calls.append(args))
+    monkeypatch.setattr(gw, "_restart_all", lambda *args: all_calls.append(args))
+    gw._cmd_restart(args)
+    assert service_calls == []
+    assert all_calls == [(False, False)]
+
+
+def test_restart_all_as_host_starts_the_openbsd_gateway(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    calls = []
+    monkeypatch.setattr(gw, "_stop_installed_service", lambda system: False)
+    monkeypatch.setattr(gw, "kill_gateway_processes", lambda **kwargs: 1)
+    monkeypatch.setattr(gw, "_wait_for_gateway_exit", lambda **kwargs: None)
+    monkeypatch.setattr(gw, "_wait_for_api_server_port_free", lambda: None)
+    monkeypatch.setattr(gw, "_discard_dead_host_record", lambda: None)
+    monkeypatch.setattr(gw, "_forget_host_gateway_probe", lambda: None)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "_openbsd_start_gateway", lambda **kwargs: calls.append(kwargs))
+    gw._restart_all_as_host(None, False, False, lambda: None)
+    assert calls == [{"system": False}]
+
+
 def test_system_restart_stops_the_target_home_gateway(monkeypatch):
     import hermes_constants
     import hermes_cli.gateway as gw
