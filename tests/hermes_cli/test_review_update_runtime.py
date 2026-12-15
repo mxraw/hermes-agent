@@ -85,3 +85,12 @@ def test_developer_checkout_skips_managed_runtime_warning(tmp_path, monkeypatch)
     (checkout / ".git").mkdir(parents=True)
     monkeypatch.setattr(pm, "activate", lambda: pytest.fail("dev checkout activated managed runtime"))
     assert venv_sync.check_runtime(checkout) is None
+
+
+def test_unmanaged_package_install_skips_managed_runtime_warning(tmp_path, monkeypatch):
+    import pm
+
+    package = tmp_path / "site-packages"
+    package.mkdir()
+    monkeypatch.setattr(pm, "activate", lambda: pytest.fail("package install activated managed runtime"))
+    assert venv_sync.check_runtime(package) is None
