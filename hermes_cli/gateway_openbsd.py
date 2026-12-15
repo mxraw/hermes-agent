@@ -94,6 +94,19 @@ def boot_line_installed(hermes_home: str, profile: str, run: Callable = subproce
     return any(_has_marker(line, marker) for line in _read_crontab(run).splitlines())
 
 
+def boot_line_profile(hermes_home: str, run: Callable = subprocess.run) -> str | None:
+    """Return the profile named by a boot line for ``hermes_home``, or None."""
+    marker = f"# {CRON_TAG} home={hermes_home} profile="
+    for line in _read_crontab(run).splitlines():
+        stripped = line.rstrip()
+        index = stripped.rfind(marker)
+        if index != -1:
+            profile = stripped[index + len(marker):]
+            if profile:
+                return profile
+    return None
+
+
 def install_boot_line(command: list[str], hermes_home: str, profile: str, run: Callable = subprocess.run) -> None:
     """Insert or replace this profile's ``@reboot`` line. Does not write on a bad read."""
     existing = _read_crontab(run)
