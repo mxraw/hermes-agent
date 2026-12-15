@@ -123,6 +123,32 @@ def test_start_does_not_spawn_when_pid_is_alive(monkeypatch):
     assert spawned == []
 
 
+def test_status_host_kind_is_openbsd(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "is_termux", lambda: False)
+    monkeypatch.setattr(gw, "is_wsl", lambda: False)
+    monkeypatch.setattr(gw, "is_windows", lambda: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    assert gw._status_host_kind() == "openbsd"
+
+
+def test_runtime_snapshot_reports_openbsd_crontab_service(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "is_termux", lambda: False)
+    monkeypatch.setattr(gw, "is_linux", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: True)
+    monkeypatch.setattr(gw, "find_gateway_pids", lambda *args, **kwargs: [4321])
+    snapshot = gw.get_gateway_runtime_snapshot()
+    assert snapshot.manager == "OpenBSD crontab"
+    assert snapshot.service_installed
+    assert snapshot.service_running
+    assert snapshot.gateway_pids == (4321,)
+
+
 def test_service_enabled_tracks_the_openbsd_boot_line(monkeypatch):
     import hermes_cli.gateway as gw
     from hermes_cli.gateway_setup_service import service_enabled
