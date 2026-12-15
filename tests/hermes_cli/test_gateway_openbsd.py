@@ -314,6 +314,57 @@ def test_cmd_stop_system_routes_to_the_openbsd_backend(monkeypatch):
     assert calls == [("openbsd", "stop", True)]
 
 
+def test_ensure_gateway_service_installs_on_openbsd(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli.gateway_setup_service import ensure_gateway_service
+
+    calls = []
+    installed = False
+
+    def fake_install(**kwargs):
+        nonlocal installed
+        installed = True
+        calls.append(("install", kwargs))
+
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr(gw, "supports_systemd_services", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr(gw, "is_windows", lambda: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "_is_service_running", lambda: False)
+    monkeypatch.setattr(gw, "_served_profile_needs_no_service", lambda: False)
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: installed)
+    monkeypatch.setattr(gw, "_install_openbsd_from_cli", fake_install)
+    monkeypatch.setattr(gw, "_service_call", lambda *args: calls.append(args))
+    monkeypatch.setattr("hermes_cli.gateway_setup_service.record_service_choice",
+                        lambda *args, **kwargs: calls.append(("record", args[0])))
+    assert ensure_gateway_service(install=True) is True
+    assert calls == [
+        ("install", {"system": False, "start_now": False}),
+        ("record", "install"),
+        ("openbsd", "start", False),
+    ]
+
+
+def test_wizard_install_service_handles_openbsd(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_setup_wizard as wizard
+
+    calls = []
+    monkeypatch.setattr(wizard, "_gw", lambda: gw)
+    monkeypatch.setattr(gw, "is_wsl", lambda: False)
+    monkeypatch.setattr(gw, "prompt_yes_no", lambda *args: True)
+    monkeypatch.setattr(gw, "_install_openbsd_from_cli",
+                        lambda **kwargs: calls.append(("install", kwargs)))
+    monkeypatch.setattr(gw, "_setup_service_action",
+                        lambda *args, **kwargs: calls.append(("start", args, kwargs)))
+    wizard._wizard_install_service("openbsd")
+    assert calls == [
+        ("install", {"system": False, "start_now": False, "start_on_login": True}),
+        ("start", ("start",), {"failed_label": "Start failed", "system": False}),
+    ]
+
+
 def test_status_host_kind_is_openbsd(monkeypatch):
     import hermes_cli.gateway as gw
 

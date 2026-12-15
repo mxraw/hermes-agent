@@ -454,7 +454,10 @@ _WIZARD_BANNER = (
 )
 
 
-_WIZARD_BACKEND_LABELS = {"systemd": "systemd", "launchd": "launchd", "windows": "Scheduled Task"}
+_WIZARD_BACKEND_LABELS = {
+    "systemd": "systemd", "launchd": "launchd", "windows": "Scheduled Task",
+    "openbsd": "per-user crontab",
+}
 
 
 # Post-setup guidance when no service backend applies, keyed by the fallthrough reason.
@@ -541,6 +544,10 @@ def _wizard_install_service(backend: str) -> None:
             )
         elif backend == "launchd":
             _gw().launchd_install(force=False, start_now=start_now)
+        elif backend == "openbsd":
+            _gw()._install_openbsd_from_cli(
+                system=False, start_now=False, start_on_login=start_on_login
+            )
         else:
             _gw()._gw_windows().install(force=False, start_now=start_now, start_on_login=start_on_login)
             return
