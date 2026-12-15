@@ -1482,7 +1482,7 @@ def get_gateway_runtime_snapshot(system: bool = False) -> GatewayRuntimeSnapshot
             service_scope="launchd",
         )
 
-    if is_openbsd() and system and os.geteuid() == 0:
+    if is_openbsd() and system and os.geteuid() == 0 and not is_container():
         from hermes_constants import reset_hermes_home_override, set_hermes_home_override
 
         try:
@@ -1510,7 +1510,7 @@ def get_gateway_runtime_snapshot(system: bool = False) -> GatewayRuntimeSnapshot
                 )
             return GatewayRuntimeSnapshot(manager="manual process", gateway_pids=gateway_pids)
 
-    if is_openbsd() and _is_service_installed():
+    if is_openbsd() and not is_container() and _is_service_installed():
         return GatewayRuntimeSnapshot(
             manager="OpenBSD crontab",
             service_installed=True,
