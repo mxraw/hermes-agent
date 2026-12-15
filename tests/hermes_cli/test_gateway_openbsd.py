@@ -193,7 +193,8 @@ def test_crontab_read_errors_get_actionable_gateway_guidance():
 
 def test_boot_line_homes_reads_every_marked_home():
     lines = render_cron_line([_BINARY, "gateway", "run"], _HOME, "default") + "\n" + \
-        render_cron_line([_BINARY, "gateway", "run"], "/home/bob/.hermes", "default") + "\n"
+        render_cron_line([_BINARY, "gateway", "run"], "/home/bob/.hermes", "default") + "\n" + \
+        "# " + render_cron_line([_BINARY, "gateway", "run"], "/home/carol/.hermes", "default") + "\n"
 
     def run(argv, **kwargs):
         class R:
