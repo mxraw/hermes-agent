@@ -1466,6 +1466,15 @@ def get_gateway_runtime_snapshot(system: bool = False) -> GatewayRuntimeSnapshot
             service_scope="launchd",
         )
 
+    if is_openbsd() and _is_service_installed():
+        return GatewayRuntimeSnapshot(
+            manager="OpenBSD crontab",
+            service_installed=True,
+            service_running=bool(gateway_pids),
+            gateway_pids=gateway_pids,
+            service_scope="user",
+        )
+
     return GatewayRuntimeSnapshot(manager="manual process", gateway_pids=gateway_pids)
 
 
@@ -5443,6 +5452,7 @@ def _cmd_restart(args):
 # ``hermes gateway status`` hints for a manually-run / stopped gateway, keyed by host kind.
 _STATUS_RUNNING_HINTS = {
     "termux": ("Termux note:", "  Android may stop background jobs when Termux is suspended"),
+    "openbsd": ("To install as a per-user boot service:", "  hermes gateway install"),
     "wsl": (
         "WSL note:", "  The gateway is running in foreground/manual mode (recommended for WSL).",
         "  Use tmux or screen for persistence across terminal closes.",
@@ -5455,6 +5465,10 @@ _STATUS_RUNNING_HINTS = {
 _STATUS_STOPPED_HINTS = {
     "termux": (
         "  nohup hermes gateway run > ~/.hermes/logs/gateway.log 2>&1 &  # Best-effort background start",
+    ),
+    "openbsd": (
+        "  hermes gateway start    # Start in the background",
+        "  hermes gateway install  # Install a per-user crontab boot line",
     ),
     "wsl": (
         "  tmux new -s hermes 'hermes gateway run'         # persistent via tmux",
@@ -5473,7 +5487,9 @@ def _status_host_kind() -> str:
         return "termux"
     if is_wsl():
         return "wsl"
-    return "windows" if is_windows() else "other"
+    if is_windows():
+        return "windows"
+    return "openbsd" if is_openbsd() else "other"
 
 
 def _cmd_status(args):
@@ -5519,12 +5535,17 @@ def _cmd_status(args):
             pass  # an older Hermes's gateway: alive, but every client of this version refuses it
         elif pids:
             print(f"✓ Gateway is running (PID: {', '.join(map(str, pids))})")
-            print("  (Running manually, not as a system service)")
+            openbsd_crontab = is_openbsd() and snapshot.service_installed
+            if openbsd_crontab:
+                print("  (OpenBSD per-user crontab boot entry installed)")
+            else:
+                print("  (Running manually, not as a system service)")
             _print_runtime_health()
             _print_multiplex_standalone_reason()
             _print_served_ingress_urls()
-            print()
-            _print_lines(*_STATUS_RUNNING_HINTS[_status_host_kind()])
+            if not openbsd_crontab:
+                print()
+                _print_lines(*_STATUS_RUNNING_HINTS[_status_host_kind()])
         elif snapshot.service_running:
             # s6 container: the service is up but the scan finds no PID (the `python -c` launcher
             # argv is deliberately unmatched, #123881, and there is no gateway.pid) — #125390.
