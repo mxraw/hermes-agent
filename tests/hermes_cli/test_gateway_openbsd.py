@@ -588,6 +588,14 @@ def test_status_host_kind_is_openbsd(monkeypatch):
     assert gw._status_host_kind() == "openbsd"
 
 
+def test_openbsd_boot_entry_scope_follows_the_snapshot():
+    import hermes_cli.gateway as gw
+
+    assert gw._openbsd_boot_entry_scope("system") == "system"
+    assert gw._openbsd_boot_entry_scope("user") == "per-user"
+    assert gw._openbsd_boot_entry_scope(None) == "per-user"
+
+
 def test_stopped_hints_only_offer_install_when_no_boot_line_exists():
     import hermes_cli.gateway as gw
 
