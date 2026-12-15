@@ -162,17 +162,35 @@ def test_boot_line_profile_finds_only_the_matching_home():
 
 
 def test_runtime_discovery_finds_the_openbsd_crontab_service(monkeypatch, tmp_path):
+    import time
     from hermes_cli import gateway_runtime_service as service
 
     home = (tmp_path / ".hermes").resolve()
-    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", lambda target: "default")
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile",
+                        lambda target, timeout=None: "default")
     monkeypatch.setattr("gateway.status.get_running_pid",
                         lambda path, cleanup_stale=True: 4321 if cleanup_stale is False else None)
-    found = service._openbsd(home, deadline=0.0)
+    found = service._openbsd(home, deadline=time.monotonic() + 10)
     assert found is not None
     assert found.backend == "openbsd"
     assert found.running is True
     assert found.home == home
+
+
+def test_runtime_discovery_bounds_the_crontab_read(monkeypatch, tmp_path):
+    import time
+    from hermes_cli import gateway_runtime_service as service
+
+    seen = {}
+
+    def fake_profile(target, timeout=None):
+        seen["timeout"] = timeout
+        return "default"
+
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", fake_profile)
+    monkeypatch.setattr("gateway.status.get_running_pid", lambda *args, **kwargs: None)
+    service._openbsd((tmp_path / ".hermes").resolve(), deadline=time.monotonic() + 10)
+    assert 0 < seen["timeout"] <= 10
 
 
 def test_runtime_start_targets_the_openbsd_service_home(monkeypatch, tmp_path):
