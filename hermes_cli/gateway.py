@@ -4668,7 +4668,7 @@ def _service_backend(*, windows: bool = True) -> str | None:
         return "launchd"
     if windows and is_windows():
         return "windows"
-    if is_openbsd():
+    if is_openbsd() and not is_container():
         return "openbsd"
     return None
 
