@@ -330,6 +330,8 @@ def _openbsd(home: Path, deadline: float) -> ExistingService | None:
     except FileNotFoundError:
         return None
     except CrontabReadError as exc:
+        if isinstance(exc.__cause__, subprocess.TimeoutExpired):
+            raise TimeoutError from None
         raise RuntimeStartError("service_manager_unavailable", detail=str(exc)) from exc
     if profile is None:
         return None

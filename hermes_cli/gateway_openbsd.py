@@ -14,6 +14,7 @@ from typing import Callable
 
 CRON_TAG = "hermes-gateway"
 CRON_PATH = "/usr/local/bin:/usr/bin:/bin"
+CRONTAB_TIMEOUT = 15.0
 
 
 class CrontabReadError(RuntimeError):
@@ -76,10 +77,12 @@ def remove_marked_lines(existing: str, marker: str) -> str:
 
 
 def _read_crontab(run: Callable, timeout: float | None = None) -> str:
-    kwargs = {"capture_output": True, "encoding": "utf-8", "errors": "surrogateescape"}
-    if timeout is not None:
-        kwargs["timeout"] = timeout
-    result = run(["crontab", "-l"], **kwargs)
+    timeout = CRONTAB_TIMEOUT if timeout is None else timeout
+    kwargs = {"capture_output": True, "encoding": "utf-8", "errors": "surrogateescape", "timeout": timeout}
+    try:
+        result = run(["crontab", "-l"], **kwargs)
+    except subprocess.TimeoutExpired as exc:
+        raise CrontabReadError(f"crontab -l timed out after {timeout:g}s") from exc
     stderr = result.stderr or ""
     if missing_crontab(result.returncode, stderr):
         return ""
@@ -88,9 +91,12 @@ def _read_crontab(run: Callable, timeout: float | None = None) -> str:
     return result.stdout or ""
 
 
-def _write_crontab(text: str, run: Callable) -> None:
-    result = run(["crontab", "-"], input=text, encoding="utf-8", errors="surrogateescape",
-                 capture_output=True)
+def _write_crontab(text: str, run: Callable, timeout: float = CRONTAB_TIMEOUT) -> None:
+    try:
+        result = run(["crontab", "-"], input=text, encoding="utf-8", errors="surrogateescape",
+                     capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise CrontabReadError(f"crontab write timed out after {timeout:g}s") from exc
     if getattr(result, "returncode", 0) != 0:
         stderr = getattr(result, "stderr", "") or ""
         raise CrontabReadError(stderr.strip() or "crontab write failed")
