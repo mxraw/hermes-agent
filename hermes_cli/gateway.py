@@ -1466,6 +1466,30 @@ def get_gateway_runtime_snapshot(system: bool = False) -> GatewayRuntimeSnapshot
             service_scope="launchd",
         )
 
+    if is_openbsd() and system and os.geteuid() == 0:
+        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+
+        try:
+            _username, home, _profile = _openbsd_scope(True, None)
+        except (ValueError, RuntimeError):
+            home = None
+        if home:
+            token = set_hermes_home_override(home)
+            try:
+                gateway_pids = tuple(find_gateway_pids())
+                installed = _is_service_installed()
+            finally:
+                reset_hermes_home_override(token)
+            if installed:
+                return GatewayRuntimeSnapshot(
+                    manager="OpenBSD crontab",
+                    service_installed=True,
+                    service_running=bool(gateway_pids),
+                    gateway_pids=gateway_pids,
+                    service_scope="system",
+                )
+            return GatewayRuntimeSnapshot(manager="manual process", gateway_pids=gateway_pids)
+
     if is_openbsd() and _is_service_installed():
         return GatewayRuntimeSnapshot(
             manager="OpenBSD crontab",
