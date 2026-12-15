@@ -5042,17 +5042,30 @@ def _openbsd_scope(system: bool, run_as_user: str | None) -> tuple[str | None, s
 
 
 def _openbsd_service_call(verb: str, system: bool | None) -> None:
-    """Start or uninstall the crontab line. Any other verb is not a supervisor."""
+    """Start, stop, restart, or uninstall the crontab-backed gateway."""
     from hermes_cli.gateway_openbsd import uninstall_boot_line
 
     if system:
         _openbsd_require_system_root(verb or "start")
-    _username, home, profile = _openbsd_scope(bool(system), None)
+    _username, home, _profile = _openbsd_scope(bool(system), None)
     if verb == "uninstall":
-        uninstall_boot_line(home, profile)
+        uninstall_boot_line(home, _profile)
         return
     if verb == "start":
         _openbsd_start_gateway(system=bool(system), run_as_user=None)
+        return
+    if verb == "stop":
+        if stop_profile_gateway():
+            print("✓ Stopped gateway for this profile")
+        return
+    if verb == "restart":
+        if stop_profile_gateway():
+            print("✓ Stopped gateway for this profile")
+        _wait_for_gateway_exit(timeout=10.0, force_after=5.0)
+        _wait_for_api_server_port_free()
+        _forget_host_gateway_probe()
+        _openbsd_start_gateway(system=bool(system), run_as_user=None)
+        print("✓ Gateway restarted")
         return
     raise RuntimeError(f"OpenBSD gateway has no {verb} supervisor")
 
@@ -5388,6 +5401,9 @@ def _cmd_restart(args):
     if restart_all and _dispatch_all_via_service_manager_if_s6("restart"):
         return
     if not restart_all and _dispatch_via_service_manager_if_s6("restart"):
+        return
+    if is_openbsd() and _is_service_installed():
+        _service_call("openbsd", "restart", system)
         return
     if restart_all:
         _restart_all(system, getattr(args, "detach", False))
