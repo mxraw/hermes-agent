@@ -4631,8 +4631,11 @@ def _systemd_unit_installed() -> bool:
 
 def _is_service_installed() -> bool:
     if is_openbsd():
-        from hermes_cli.gateway_openbsd import boot_line_installed
-        return boot_line_installed(str(get_hermes_home().resolve()), _openbsd_profile())
+        from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_installed
+        try:
+            return boot_line_installed(str(get_hermes_home().resolve()), _openbsd_profile())
+        except CrontabReadError:
+            return False
     return _installed_service_kind() is not None
 
 
