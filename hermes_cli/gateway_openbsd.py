@@ -98,6 +98,21 @@ def boot_line_installed(hermes_home: str, profile: str, run: Callable = subproce
     return any(_has_marker(line, marker) for line in _read_crontab(run).splitlines())
 
 
+def boot_line_homes(run: Callable = subprocess.run) -> set[str]:
+    """Return every Hermes home named by a boot line in the user's crontab."""
+    prefix = f"# {CRON_TAG} home="
+    homes: set[str] = set()
+    for line in _read_crontab(run).splitlines():
+        stripped = line.rstrip()
+        index = stripped.rfind(prefix)
+        if index == -1:
+            continue
+        home, sep, profile = stripped[index + len(prefix):].partition(" profile=")
+        if sep and home and profile:
+            homes.add(home)
+    return homes
+
+
 def boot_line_profile(hermes_home: str, run: Callable = subprocess.run, timeout: float | None = None) -> str | None:
     """Return the profile named by a boot line for ``hermes_home``, or None."""
     marker = f"# {CRON_TAG} home={hermes_home} profile="
