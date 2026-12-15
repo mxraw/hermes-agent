@@ -700,7 +700,12 @@ def _dir_on_path(directory: Path, path_env: str | None = None) -> bool:
 
 def _shell_rc_targets() -> tuple[str, list[Path], str, list[Path]]:
     """The shell, the rc files a new terminal reads, where to add the PATH line, and rc files it skips."""
-    default_shell = "/bin/zsh" if sys.platform == "darwin" else "/bin/bash"
+    if sys.platform == "darwin":
+        default_shell = "/bin/zsh"
+    elif sys.platform.startswith("openbsd"):
+        default_shell = "/bin/ksh"
+    else:
+        default_shell = "/bin/bash"
     shell = Path(os.environ.get("SHELL") or default_shell).name
     home = Path.home()
     if shell == "zsh":
@@ -714,6 +719,8 @@ def _shell_rc_targets() -> tuple[str, list[Path], str, list[Path]]:
         if os.path.isabs(xdg_config):  # the XDG spec ignores a relative value
             return shell, [Path(xdg_config) / "fish" / "config.fish"], f"{xdg_config.rstrip('/')}/fish/config.fish", []
         return shell, [home / ".config" / "fish" / "config.fish"], "~/.config/fish/config.fish", []
+    if shell in ("ksh", "mksh", "pdksh"):
+        return shell, [home / ".profile", home / ".kshrc"], "~/.profile and ~/.kshrc", []
     *logins, bashrc = candidates = [home / ".bash_profile", home / ".bash_login", home / ".profile", home / ".bashrc"]
     if shell != "bash":
         preferred = "~/.bash_profile" if logins[0].is_file() and not bashrc.is_file() else "~/.bashrc"
