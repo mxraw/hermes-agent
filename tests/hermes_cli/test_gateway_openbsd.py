@@ -107,6 +107,43 @@ def test_crontab_read_and_write_preserve_non_utf8_bytes():
     assert "\udcff" in write_kwargs["input"]
 
 
+def test_crontab_timeouts_become_readable_errors():
+    import subprocess
+    from hermes_cli.gateway_openbsd import CrontabReadError
+
+    def slow_read(argv, **kwargs):
+        raise subprocess.TimeoutExpired(argv, kwargs.get("timeout"))
+
+    with pytest.raises(CrontabReadError, match="crontab -l timed out"):
+        install_boot_line([_BINARY, "gateway", "run"], _HOME, "default", run=slow_read)
+
+    def slow_write(argv, **kwargs):
+        if argv == ["crontab", "-l"]:
+            class R:
+                returncode = 0
+                stdout = ""
+                stderr = ""
+            return R()
+        raise subprocess.TimeoutExpired(argv, kwargs.get("timeout"))
+
+    with pytest.raises(CrontabReadError, match="crontab write timed out"):
+        install_boot_line([_BINARY, "gateway", "run"], _HOME, "default", run=slow_write)
+
+
+def test_runtime_discovery_maps_a_crontab_timeout_to_timeout_error(monkeypatch, tmp_path):
+    import subprocess
+    import time
+    from hermes_cli import gateway_runtime_service as service
+    from hermes_cli.gateway_openbsd import CrontabReadError
+
+    def timeout(target, timeout=None):
+        raise CrontabReadError("timed out") from subprocess.TimeoutExpired(["crontab", "-l"], timeout or 1)
+
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", timeout)
+    with pytest.raises(TimeoutError):
+        service._openbsd((tmp_path / ".hermes").resolve(), deadline=time.monotonic() + 5)
+
+
 def test_missing_crontab_is_only_that_stderr():
     assert missing_crontab(1, f"crontab: no crontab for {_USER}\n")
     assert not missing_crontab(1, f"crontab: you ({_USER}) are not allowed to use this program\n")
