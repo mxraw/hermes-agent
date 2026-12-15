@@ -5204,12 +5204,11 @@ def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None,
         boot_line_installed, install_boot_line, system_boot_command, uninstall_boot_line)
 
     username, home, profile = _openbsd_scope(system, run_as_user)
-    if start_on_login or start_now:
-        _prepare_openbsd_logs(username, home)
-    command = _openbsd_gateway_command_for(home)
-    if username:
-        command = system_boot_command(username, home, command)
     if start_on_login:
+        _prepare_openbsd_logs(username, home)
+        command = _openbsd_gateway_command_for(home)
+        if username:
+            command = system_boot_command(username, home, command)
         install_boot_line(command, home, profile)
         print("✓ Installed crontab boot entry")
     elif boot_line_installed(home, profile):
