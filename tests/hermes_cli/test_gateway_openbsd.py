@@ -700,6 +700,23 @@ def test_cmd_stop_system_all_keeps_the_all_path_on_openbsd(monkeypatch, capsys):
     assert "Stopped 2 gateway process(es) across all profiles" in capsys.readouterr().out
 
 
+def test_gateway_cli_help_describes_platform_neutral_system_scope():
+    import argparse
+    import contextlib
+    import io
+    from hermes_cli.subcommands.gateway import build_gateway_parser
+
+    parser = argparse.ArgumentParser(prog="hermes")
+    build_gateway_parser(parser.add_subparsers(), cmd_gateway=lambda args: None,
+                         cmd_proxy=lambda args: None, cmd_gateway_enroll=lambda args: None)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), pytest.raises(SystemExit):
+        parser.parse_args(["gateway", "install", "--help"])
+    text = out.getvalue()
+    assert "Linux system-level" not in text
+    assert "system-level service (starts at boot)" in text
+
+
 def test_status_host_kind_is_openbsd(monkeypatch):
     import hermes_cli.gateway as gw
 
