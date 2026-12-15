@@ -204,7 +204,7 @@ def sudo_invoker_default_home() -> Path | None:
     """
     if not hasattr(os, "geteuid") or os.geteuid() != 0:
         return None
-    sudo_user = os.environ.get("SUDO_USER", "").strip()
+    sudo_user = (os.environ.get("SUDO_USER") or os.environ.get("DOAS_USER") or "").strip()
     if not sudo_user or sudo_user == "root":
         return None
     import pwd

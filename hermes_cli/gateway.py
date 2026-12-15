@@ -2655,7 +2655,7 @@ def _require_root_for_system_service(action: str) -> None:
 def _system_service_identity(run_as_user: str | None = None) -> tuple[str, str, str, int]:
     import getpass
     username = (
-        run_as_user or os.getenv("SUDO_USER") or os.getenv("USER") or os.getenv("LOGNAME") or getpass.getuser()
+        run_as_user or os.getenv("SUDO_USER") or os.getenv("DOAS_USER") or os.getenv("USER") or os.getenv("LOGNAME") or getpass.getuser()
     ).strip()
     if not username:
         raise ValueError("Could not determine which user the gateway service should run as")
@@ -2674,7 +2674,7 @@ def _read_systemd_user_from_unit(unit_path: Path) -> str | None:
 
 
 def _default_system_service_user() -> str | None:
-    for candidate in (os.getenv("SUDO_USER"), os.getenv("USER"), os.getenv("LOGNAME")):
+    for candidate in (os.getenv("SUDO_USER"), os.getenv("DOAS_USER"), os.getenv("USER"), os.getenv("LOGNAME")):
         candidate = (candidate or "").strip()
         if candidate and candidate != "root":
             return candidate

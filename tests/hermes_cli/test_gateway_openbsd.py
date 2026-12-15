@@ -229,6 +229,28 @@ def test_crontab_read_errors_get_actionable_gateway_guidance():
     assert "retry" in lines[-1].lower()
 
 
+def test_doas_user_is_used_for_system_service_identity(monkeypatch):
+    import hermes_constants
+    import pwd
+    from pathlib import Path
+    import types
+    import hermes_cli.gateway as gw
+
+    monkeypatch.delenv("SUDO_USER", raising=False)
+    monkeypatch.setenv("DOAS_USER", _USER)
+    monkeypatch.setenv("USER", "root")
+    monkeypatch.setenv("LOGNAME", "root")
+    monkeypatch.setattr(gw, "account_identity",
+                        lambda account: (account, "staff", "/home/alice", 1001))
+    assert gw._system_service_identity() == (_USER, "staff", "/home/alice", 1001)
+    assert gw._default_system_service_user() == _USER
+
+    monkeypatch.setattr(hermes_constants.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(pwd, "getpwnam",
+                        lambda name: types.SimpleNamespace(pw_dir="/home/alice"))
+    assert hermes_constants.sudo_invoker_default_home() == Path("/home/alice/.hermes")
+
+
 def test_openbsd_system_scope_requires_root_with_doas_hint(monkeypatch):
     import hermes_cli.gateway as gw
 
