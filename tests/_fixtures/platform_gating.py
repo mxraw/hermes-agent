@@ -50,7 +50,7 @@ _PLATFORM_ALIASES = {
     "linux": ("linux",),
     "macos": ("darwin", "macos"),
     "windows": ("win32", "windows"),
-    "posix": ("linux", "darwin"),
+    "posix": ("linux", "darwin", "openbsd"),
     "openbsd": ("openbsd",),
     "any": (),
 }
@@ -89,6 +89,8 @@ def _host_matches_platforms(conditions, arch=None, arch_negate=False):
         # openbsd8 (and other versioned sys.platform values) must match the alias.
         if leaf == "openbsd":
             matched = host.startswith("openbsd")
+        elif leaf == "posix" and host.startswith("openbsd"):
+            matched = True
         else:
             matched = (not wanted) or host in wanted
         if negate:

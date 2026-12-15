@@ -7,10 +7,12 @@ import sys
 import pytest
 
 
-def test_openbsd_alias_matches_versioned_platform():
+def test_openbsd_alias_matches_versioned_platform(monkeypatch):
     from tests._fixtures.platform_gating import _host_matches_platforms
     ok, _reason = _host_matches_platforms(["openbsd"])
     assert ok is sys.platform.startswith("openbsd")
+    monkeypatch.setattr(sys, "platform", "openbsd8")
+    assert _host_matches_platforms(["posix"])[0] is True
 
 
 _INVALID_MARKERS = {
