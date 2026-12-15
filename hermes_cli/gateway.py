@@ -5396,6 +5396,10 @@ def _restart_all_as_host(owner, system: bool, detach: bool = False, owe_online_n
     owe_online_notice()  # old host gone, new one not started: only the new boot can see it
 
     print("Starting gateway...")
+    if is_openbsd():
+        _openbsd_start_gateway(system=system)
+        print("✓ Gateway restarted")
+        return
     # Even without a registered task, gateway_windows.start() uses the detached launcher.
     kind = _installed_service_kind_for(is_windows)
     if kind is not None:
@@ -5436,7 +5440,7 @@ def _cmd_restart(args):
         return
     if not restart_all and _dispatch_via_service_manager_if_s6("restart"):
         return
-    if is_openbsd():
+    if is_openbsd() and not restart_all:
         _service_call("openbsd", "restart", system)
         return
     if restart_all:
