@@ -619,6 +619,19 @@ def test_cmd_stop_system_routes_to_the_openbsd_backend(monkeypatch):
     assert calls == [("openbsd", "stop", True)]
 
 
+def test_doctor_node_check_honors_hermes_node_override(monkeypatch):
+    from hermes_cli import doctor_tools
+
+    monkeypatch.setattr(doctor_tools, "_pm_tool_path", lambda name: None)
+    monkeypatch.setattr(doctor_tools, "_is_termux", lambda: False)
+    monkeypatch.setattr(doctor_tools, "_safe_which",
+                        lambda cmd: "/usr/local/bin/node" if cmd == "/usr/local/bin/node" else None)
+    monkeypatch.setenv("HERMES_NODE", "/usr/local/bin/node")
+    assert doctor_tools._node_runtime_available() is True
+    monkeypatch.delenv("HERMES_NODE")
+    assert doctor_tools._node_runtime_available() is False
+
+
 def test_doctor_accepts_an_openbsd_packaged_command(monkeypatch, tmp_path, capsys):
     from hermes_cli import doctor, doctor_platform
 
