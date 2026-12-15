@@ -112,6 +112,18 @@ class TestDoctorPlatformHints:
         assert "hermes update" not in hint
 
 
+    def test_system_package_install_cmd_uses_the_host_package_manager(self, monkeypatch):
+        monkeypatch.setattr(doctor_platform, "_is_termux", lambda: False)
+        monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+        assert doctor_platform._system_package_install_cmd("py-pip") == "doas pkg_add py-pip"
+        monkeypatch.setattr(doctor_platform.sys, "platform", "darwin")
+        assert doctor_platform._system_package_install_cmd("git") == "brew install git"
+        monkeypatch.setattr(doctor_platform.sys, "platform", "linux")
+        assert doctor_platform._system_package_install_cmd("git") == "sudo apt install git"
+        monkeypatch.setattr(doctor_platform, "_is_termux", lambda: True)
+        assert doctor_platform._system_package_install_cmd("git") == "pkg install git"
+
+
 class TestDoctorToolAvailabilitySummary:
     def test_missing_api_key_summary_ignores_disabled_toolsets(self, monkeypatch):
         unavailable = [

@@ -37,7 +37,13 @@ def _python_repair_hint() -> str:
 
 
 def _system_package_install_cmd(pkg: str) -> str:
-    return f"{'pkg' if _is_termux() else 'brew' if sys.platform == 'darwin' else 'sudo apt'} install {pkg}"
+    if _is_termux():
+        return f"pkg install {pkg}"
+    if sys.platform == "darwin":
+        return f"brew install {pkg}"
+    if sys.platform.startswith("openbsd"):
+        return f"doas pkg_add {pkg}"
+    return f"sudo apt install {pkg}"
 
 
 def _sqlite_upgrade_hint(install_method: str | None = None) -> str:
