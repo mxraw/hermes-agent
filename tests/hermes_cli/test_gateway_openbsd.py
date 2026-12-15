@@ -830,6 +830,7 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     import hermes_cli.gateway as gw
 
     monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
     monkeypatch.setattr(gw, "get_hermes_home", lambda: Path(_HOME))
     monkeypatch.setattr(gw, "find_gateway_pids",
                         lambda *args, **kwargs: pytest.fail("must use the scoped home identity"))
@@ -1100,6 +1101,21 @@ def test_runtime_snapshot_reports_openbsd_crontab_service(monkeypatch):
     assert snapshot.gateway_pids == (4321,)
 
 
+def test_snapshot_skips_openbsd_crontab_in_a_container(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "is_termux", lambda: False)
+    monkeypatch.setattr(gw, "is_linux", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr("hermes_constants.is_container", lambda: True)
+    monkeypatch.setattr(gw, "_is_service_installed",
+                        lambda: pytest.fail("container must not read crontab"))
+    monkeypatch.setattr(gw, "find_gateway_pids", lambda *args, **kwargs: [])
+    snapshot = gw.get_gateway_runtime_snapshot()
+    assert snapshot.manager == "manual process"
+
+
 def test_system_runtime_snapshot_uses_the_target_home(monkeypatch):
     import hermes_constants
     import hermes_cli.gateway as gw
@@ -1109,6 +1125,7 @@ def test_system_runtime_snapshot_uses_the_target_home(monkeypatch):
     monkeypatch.setattr(gw, "is_linux", lambda: False)
     monkeypatch.setattr(gw, "is_macos", lambda: False)
     monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "is_container", lambda: False)
     monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
     monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (_USER, _HOME, "work"))
     monkeypatch.setattr(hermes_constants, "set_hermes_home_override",
