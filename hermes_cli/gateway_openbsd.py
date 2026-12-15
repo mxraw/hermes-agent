@@ -56,6 +56,10 @@ def _has_marker(line: str, marker: str) -> bool:
     return stripped == marker or stripped.endswith(" " + marker) or stripped.endswith("\t" + marker)
 
 
+def _has_active_marker(line: str, marker: str) -> bool:
+    return not line.lstrip().startswith("#") and _has_marker(line, marker)
+
+
 def merge_crontab(existing: str, line: str, marker: str) -> str:
     """Replace any line carrying ``marker`` and keep every other line."""
     kept = [item for item in existing.splitlines() if not _has_marker(item, marker)]
@@ -93,9 +97,9 @@ def _write_crontab(text: str, run: Callable) -> None:
 
 
 def boot_line_installed(hermes_home: str, profile: str, run: Callable = subprocess.run) -> bool:
-    """Whether this profile's ``@reboot`` line is in the user's crontab."""
+    """Whether this profile's active ``@reboot`` line is in the user's crontab."""
     marker = cron_marker(hermes_home, profile)
-    return any(_has_marker(line, marker) for line in _read_crontab(run).splitlines())
+    return any(_has_active_marker(line, marker) for line in _read_crontab(run).splitlines())
 
 
 def boot_line_homes(run: Callable = subprocess.run) -> set[str]:
@@ -118,6 +122,8 @@ def boot_line_profile(hermes_home: str, run: Callable = subprocess.run, timeout:
     marker = f"# {CRON_TAG} home={hermes_home} profile="
     for line in _read_crontab(run, timeout=timeout).splitlines():
         stripped = line.rstrip()
+        if stripped.lstrip().startswith("#"):
+            continue
         index = stripped.rfind(marker)
         if index != -1:
             profile = stripped[index + len(marker):]

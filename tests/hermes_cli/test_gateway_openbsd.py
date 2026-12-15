@@ -324,6 +324,20 @@ def test_runtime_start_targets_the_openbsd_service_home(monkeypatch, tmp_path, c
     assert capsys.readouterr().out == ""
 
 
+def test_commented_out_boot_line_is_not_reported_as_installed():
+    line = "# " + render_cron_line([_BINARY, "gateway", "run"], _HOME, "default")
+
+    def run(argv, **kwargs):
+        class R:
+            returncode = 0
+            stdout = line + "\n"
+            stderr = ""
+        return R()
+
+    assert not boot_line_installed(_HOME, "default", run=run)
+    assert boot_line_profile(_HOME, run=run) is None
+
+
 def test_boot_line_installed_matches_only_its_profile():
     marker = cron_marker(_HOME, "default")
 
