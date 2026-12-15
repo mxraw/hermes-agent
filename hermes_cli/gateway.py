@@ -217,7 +217,7 @@ def _get_service_pids(all_profiles: bool = False) -> set:
                 pass
 
     # --- OpenBSD: per-user crontab boot entries ---
-    if is_openbsd() and not (systemd_services or is_macos() or is_windows()):
+    if is_openbsd() and not is_container() and not (systemd_services or is_macos() or is_windows()):
         from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_homes
         from gateway.status import live_gateway_pid_for_home
         try:
