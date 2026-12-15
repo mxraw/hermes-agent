@@ -6,6 +6,7 @@ import pytest
 
 from hermes_cli.gateway_openbsd import (
     CrontabReadError,
+    boot_line_homes,
     boot_line_installed,
     boot_line_profile,
     cron_marker,
@@ -188,6 +189,36 @@ def test_crontab_read_errors_get_actionable_gateway_guidance():
     assert lines is not None
     assert "crontab" in lines[0].lower()
     assert any("permission denied" in line for line in lines)
+
+
+def test_boot_line_homes_reads_every_marked_home():
+    lines = render_cron_line([_BINARY, "gateway", "run"], _HOME, "default") + "\n" + \
+        render_cron_line([_BINARY, "gateway", "run"], "/home/bob/.hermes", "default") + "\n"
+
+    def run(argv, **kwargs):
+        class R:
+            returncode = 0
+            stdout = lines
+            stderr = ""
+        return R()
+
+    assert boot_line_homes(run=run) == {_HOME, "/home/bob/.hermes"}
+
+
+def test_get_service_pids_includes_openbsd_crontab_services(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "supports_systemd_services", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr(gw, "is_windows", lambda: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "get_hermes_home", lambda: Path(_HOME))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_homes",
+                        lambda: {_HOME, "/home/bob/.hermes"})
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home",
+                        lambda home: 111 if str(home) == _HOME else 222)
+    assert gw._get_service_pids() == {111}
+    assert gw._get_service_pids(all_profiles=True) == {111, 222}
 
 
 def test_boot_line_profile_finds_only_the_matching_home():
