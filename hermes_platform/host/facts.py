@@ -177,10 +177,12 @@ def _sysctl_str(name: bytes) -> str:
     return buffer.value.decode(errors="replace").strip()
 
 
-# OpenBSD libc has sysctl(2) MIBs, not sysctlbyname. Values from sys/sysctl.h.
+# OpenBSD libc has sysctl(2) MIBs, not sysctlbyname. Values from sys/sysctl.h and machine/cpu.h.
 CTL_HW = 6
 HW_MODEL = 2
 HW_PHYSMEM64 = 19
+CTL_MACHDEP = 7
+CPU_CPUVENDOR = 6
 
 
 @functools.cache
@@ -268,6 +270,8 @@ def cpu_vendor() -> str:
         return _winreg_str(_CPU_KEY, "VendorIdentifier")
     if sys.platform == "darwin":
         return "Apple" if native_arch() == "arm64" else _sysctl_str(b"machdep.cpu.vendor")
+    if sys.platform.startswith("openbsd"):
+        return _openbsd_sysctl_str((CTL_MACHDEP, CPU_CPUVENDOR))
     return parse_cpuinfo_vendor(_read_text("/proc/cpuinfo"))
 
 
