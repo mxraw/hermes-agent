@@ -189,7 +189,7 @@ def test_start_does_not_spawn_when_pid_is_alive(monkeypatch):
     assert spawned == []
 
 
-def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path):
+def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path, capsys):
     import builtins
     import hermes_cli.gateway as gw
 
@@ -215,6 +215,7 @@ def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path):
     gw._openbsd_start_gateway()
     assert handles[-1] == "popen"
     assert handles[0].closed
+    assert "Started gateway in the background" in capsys.readouterr().out
 
 
 def test_system_install_owns_the_log_dir_and_file(monkeypatch, tmp_path):
@@ -254,7 +255,7 @@ def test_install_openbsd_respects_start_on_login_false(monkeypatch, tmp_path):
     assert calls == [("uninstall", (home, "default"))]
 
 
-def test_install_openbsd_installs_and_starts_by_default(monkeypatch, tmp_path):
+def test_install_openbsd_installs_and_starts_by_default(monkeypatch, tmp_path, capsys):
     import hermes_cli.gateway as gw
 
     home = str(tmp_path / ".hermes")
@@ -271,6 +272,7 @@ def test_install_openbsd_installs_and_starts_by_default(monkeypatch, tmp_path):
     assert calls[0][0] == "install"
     assert calls[0][1] == ([_BINARY, "gateway", "run"], home, "default")
     assert calls[1] == ("start", {"system": False, "run_as_user": None})
+    assert "Installed crontab boot entry" in capsys.readouterr().out
 
 
 def test_openbsd_restart_stops_and_starts_in_background(monkeypatch, tmp_path):
