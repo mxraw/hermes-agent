@@ -1167,7 +1167,7 @@ def _start_posix_group_term(proc) -> _PendingPosixGroupKill | None:
     expected_start = getattr(proc, "_hermes_pgid_start", None)
     try:
         pgid = os.getpgid(proc.pid)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
         if (pgid := getattr(proc, "_hermes_pgid", None)) is None:
             raise
     descendants = _snapshot_descendants(proc.pid)
