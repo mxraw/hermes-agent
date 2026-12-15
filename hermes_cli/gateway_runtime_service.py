@@ -323,9 +323,13 @@ def _windows(home: Path, deadline: float) -> ExistingService | None:
 
 def _openbsd(home: Path, deadline: float) -> ExistingService | None:
     from gateway.status import get_running_pid
-    from hermes_cli.gateway_openbsd import boot_line_profile
+    from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_profile
     home = Path(home).resolve()
-    if boot_line_profile(str(home), timeout=remaining(deadline)) is None:
+    try:
+        profile = boot_line_profile(str(home), timeout=remaining(deadline))
+    except CrontabReadError as exc:
+        raise RuntimeStartError("service_manager_unavailable", detail=str(exc)) from exc
+    if profile is None:
         return None
     running = get_running_pid(home / "gateway.pid", cleanup_stale=False) is not None
     return ExistingService("openbsd", (), running, home=home)

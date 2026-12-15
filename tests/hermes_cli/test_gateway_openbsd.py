@@ -199,6 +199,21 @@ def test_runtime_discovery_bounds_the_crontab_read(monkeypatch, tmp_path):
     assert 0 < seen["timeout"] <= 10
 
 
+def test_runtime_discovery_reports_a_crontab_read_failure(monkeypatch, tmp_path):
+    import time
+    from hermes_cli import gateway_runtime_service as service
+    from hermes_cli.gateway_openbsd import CrontabReadError
+
+    def fail(target, timeout=None):
+        raise CrontabReadError("crontab: permission denied")
+
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", fail)
+    with pytest.raises(service.RuntimeStartError) as caught:
+        service._openbsd((tmp_path / ".hermes").resolve(), deadline=time.monotonic() + 5)
+    assert caught.value.reason == "service_manager_unavailable"
+    assert "permission denied" in (caught.value.detail or "")
+
+
 def test_runtime_start_targets_the_openbsd_service_home(monkeypatch, tmp_path, capsys):
     import hermes_constants
     import hermes_cli.gateway as gw
