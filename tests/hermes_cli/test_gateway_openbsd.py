@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -850,6 +851,22 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     assert "crontab boot entry not installed" in out
     assert "Gateway not running" in out
     assert len(issues) == 2
+
+
+def test_pid_alive_uses_ps_zombie_probe_on_openbsd(monkeypatch):
+    from hermes_cli import kanban_db_dispatch as kb
+
+    calls = []
+    monkeypatch.setattr(kb.sys, "platform", "openbsd8")
+    monkeypatch.setattr("gateway.status._pid_exists", lambda pid: True)
+
+    def fake_run(argv, **kwargs):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout="Z+\n", stderr="")
+
+    monkeypatch.setattr(kb.subprocess, "run", fake_run)
+    assert kb._pid_alive(12345) is False
+    assert calls and calls[0][:3] == ["ps", "-o", "stat="]
 
 
 def test_status_gateway_fallback_names_openbsd_crontab(monkeypatch, capsys):
