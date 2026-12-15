@@ -602,10 +602,31 @@ def _check_web_dashboard_import(should_fix: bool, f: Finding) -> None:
     )
 
 
+def _check_openbsd_gateway_crontab(issues: list[str]) -> None:
+    if not sys.platform.startswith("openbsd"):
+        return
+    from hermes_cli import gateway as gw
+    from gateway.status import live_gateway_pid_for_home
+
+    _section("Gateway Service")
+    if gw._is_service_installed():
+        check_ok("OpenBSD crontab boot entry installed")
+    else:
+        check_warn("OpenBSD crontab boot entry not installed")
+        issues.append("Install the gateway boot entry: hermes gateway install")
+    home = gw.get_hermes_home()
+    if live_gateway_pid_for_home(home) is not None or gw.find_gateway_pids():
+        check_ok("Gateway running")
+    else:
+        check_warn("Gateway not running")
+        issues.append("Start the gateway: hermes gateway start")
+
+
 @doctor_check()
 def _check_gateway_supervision(should_fix: bool, f: Finding) -> None:
     _check_gateway_service_linger(f.issues)
     _check_s6_supervision(f.issues)
+    _check_openbsd_gateway_crontab(f.issues)
     _check_windows_gateway_autostart(should_fix, f)
 
 

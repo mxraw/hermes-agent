@@ -605,6 +605,31 @@ def test_cmd_stop_system_routes_to_the_openbsd_backend(monkeypatch):
     assert calls == [("openbsd", "stop", True)]
 
 
+def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
+    from hermes_cli import doctor_platform
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+    monkeypatch.setattr(gw, "get_hermes_home", lambda: Path(_HOME))
+    monkeypatch.setattr(gw, "find_gateway_pids", lambda *args, **kwargs: [])
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda home: 111)
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: True)
+    issues = []
+    doctor_platform._check_openbsd_gateway_crontab(issues)
+    out = capsys.readouterr().out
+    assert "crontab boot entry installed" in out
+    assert "Gateway running" in out
+    assert issues == []
+
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: False)
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda home: None)
+    doctor_platform._check_openbsd_gateway_crontab(issues)
+    out = capsys.readouterr().out
+    assert "crontab boot entry not installed" in out
+    assert "Gateway not running" in out
+    assert len(issues) == 2
+
+
 def test_service_backend_prefers_windows_and_skips_openbsd_in_containers(monkeypatch):
     import hermes_cli.gateway as gw
 
