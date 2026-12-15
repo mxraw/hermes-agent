@@ -801,8 +801,8 @@ def collect_state_db_stats(db_path: Path) -> dict[str, Any]:
 
 def count_db_holders(db_path: Path) -> Optional[int]:
     """Best-effort count of distinct PIDs holding ``db_path`` open (``/proc/*/fd`` on Linux, libproc
-    on macOS); ``None`` on any error or other host, never raises.  Uninspectable processes (other
-    users' without root) are skipped, so this is a lower bound."""
+    on macOS, ``fstat`` on OpenBSD); ``None`` on any error or other host, never raises.
+    Uninspectable processes (other users' without root) are skipped, so this is a lower bound."""
     try:
         target = os.path.realpath(str(db_path))
         if sys.platform == "darwin":
