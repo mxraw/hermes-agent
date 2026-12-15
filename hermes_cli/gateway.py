@@ -4650,7 +4650,7 @@ def _is_service_installed() -> bool:
         from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_installed
         try:
             return boot_line_installed(str(get_hermes_home().resolve()), _openbsd_profile())
-        except CrontabReadError:
+        except (CrontabReadError, OSError):
             return False
     return _installed_service_kind() is not None
 
