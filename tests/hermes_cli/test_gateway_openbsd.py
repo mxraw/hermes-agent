@@ -852,6 +852,18 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     assert len(issues) == 2
 
 
+def test_openbsd_shell_rc_targets_default_to_ksh(monkeypatch):
+    from hermes_cli import doctor_platform
+
+    monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+    monkeypatch.delenv("SHELL", raising=False)
+    shell, candidates, advice, skipped = doctor_platform._shell_rc_targets()
+    assert shell == "ksh"
+    assert [path.name for path in candidates] == [".profile", ".kshrc"]
+    assert advice == "~/.profile and ~/.kshrc"
+    assert skipped == []
+
+
 def test_doctor_skips_openbsd_crontab_in_a_container(monkeypatch, capsys):
     from hermes_cli import doctor_platform
     import hermes_cli.gateway as gw
