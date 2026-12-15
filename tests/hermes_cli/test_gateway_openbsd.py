@@ -123,6 +123,42 @@ def test_start_does_not_spawn_when_pid_is_alive(monkeypatch):
     assert spawned == []
 
 
+def test_install_openbsd_respects_start_on_login_false(monkeypatch, tmp_path):
+    import hermes_cli.gateway as gw
+
+    home = str(tmp_path / ".hermes")
+    calls = []
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, home, "default"))
+    monkeypatch.setattr(gw, "_openbsd_gateway_command_for", lambda target: [_BINARY, "gateway", "run"])
+    monkeypatch.setattr(gw, "_openbsd_start_gateway", lambda **kwargs: calls.append(("start", kwargs)))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.install_boot_line",
+                        lambda *args, **kwargs: calls.append(("install", args)))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.uninstall_boot_line",
+                        lambda *args, **kwargs: calls.append(("uninstall", args)))
+    gw._install_openbsd_from_cli(system=False, start_now=False, start_on_login=False)
+    assert calls == [("uninstall", (home, "default"))]
+
+
+def test_install_openbsd_installs_and_starts_by_default(monkeypatch, tmp_path):
+    import hermes_cli.gateway as gw
+
+    home = str(tmp_path / ".hermes")
+    calls = []
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, home, "default"))
+    monkeypatch.setattr(gw, "_openbsd_gateway_command_for", lambda target: [_BINARY, "gateway", "run"])
+    monkeypatch.setattr(gw, "_openbsd_start_gateway", lambda **kwargs: calls.append(("start", kwargs)))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.install_boot_line",
+                        lambda *args, **kwargs: calls.append(("install", args)))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed", lambda *args, **kwargs: False)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.uninstall_boot_line",
+                        lambda *args, **kwargs: calls.append(("uninstall", args)))
+    gw._install_openbsd_from_cli(system=False, start_now=True)
+    assert calls[0][0] == "install"
+    assert calls[0][1] == ([_BINARY, "gateway", "run"], home, "default")
+    assert calls[1] == ("start", {"system": False, "run_as_user": None})
+
+
 def test_status_host_kind_is_openbsd(monkeypatch):
     import hermes_cli.gateway as gw
 
