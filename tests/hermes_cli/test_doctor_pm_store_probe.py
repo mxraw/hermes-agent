@@ -58,7 +58,7 @@ def tool_store(tmp_path, monkeypatch):
     hostile = tmp_path / "hostile"
     hostile.mkdir()
     hostile_rg = hostile / "rg"
-    hostile_rg.write_text("#!/bin/sh\nprintf 'hostile PATH ripgrep\\n'\n", encoding="utf-8")
+    hostile_rg.write_text("#!/bin/sh\necho 'hostile PATH ripgrep'\n", encoding="utf-8")
     hostile_rg.chmod(0o755)
     monkeypatch.setenv("PATH", str(hostile))
     return primary, publish, version_output, hostile_rg
