@@ -50,7 +50,7 @@ def explain_service_failure(exc: BaseException) -> list[str] | None:
         return [
             "Could not read or update your OpenBSD crontab.",
             f"Details: {exc}",
-            "Fix crontab access for this user, then retry: hermes gateway install",
+            "Fix crontab access for this user, then retry the gateway command.",
         ]
     if isinstance(exc, subprocess.CalledProcessError):
         lines = [line.format(verb=_verb_for(exc), journal=_JOURNAL_HINT) for line in _SYSTEMCTL_FAILED_LINES]
