@@ -852,6 +852,22 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     assert len(issues) == 2
 
 
+def test_doctor_skips_openbsd_crontab_in_a_container(monkeypatch, capsys):
+    from hermes_cli import doctor_platform
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+    monkeypatch.setattr("hermes_constants.is_container", lambda: True)
+    monkeypatch.setattr(gw, "_is_service_installed",
+                        lambda: pytest.fail("container must not read crontab"))
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home",
+                        lambda home: pytest.fail("container must not probe gateway pids"))
+    issues = []
+    doctor_platform._check_openbsd_gateway_crontab(issues)
+    assert capsys.readouterr().out == ""
+    assert issues == []
+
+
 def test_service_backend_prefers_windows_and_skips_openbsd_in_containers(monkeypatch):
     import hermes_cli.gateway as gw
 

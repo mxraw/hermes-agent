@@ -612,6 +612,9 @@ def _check_web_dashboard_import(should_fix: bool, f: Finding) -> None:
 def _check_openbsd_gateway_crontab(issues: list[str]) -> None:
     if not sys.platform.startswith("openbsd"):
         return
+    from hermes_constants import is_container
+    if is_container():
+        return
     from hermes_cli import gateway as gw
     from gateway.status import live_gateway_pid_for_home
 
