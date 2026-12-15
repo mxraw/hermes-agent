@@ -312,7 +312,7 @@ def _openbsd(home: Path, deadline: float) -> ExistingService | None:
     from gateway.status import get_running_pid
     from hermes_cli.gateway_openbsd import boot_line_profile
     home = Path(home).resolve()
-    if boot_line_profile(str(home)) is None:
+    if boot_line_profile(str(home), timeout=remaining(deadline)) is None:
         return None
     running = get_running_pid(home / "gateway.pid", cleanup_stale=False) is not None
     return ExistingService("openbsd", (), running, home=home)
