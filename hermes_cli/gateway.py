@@ -5402,7 +5402,7 @@ def _cmd_restart(args):
         return
     if not restart_all and _dispatch_via_service_manager_if_s6("restart"):
         return
-    if is_openbsd() and _is_service_installed():
+    if is_openbsd():
         _service_call("openbsd", "restart", system)
         return
     if restart_all:
