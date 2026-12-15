@@ -7,6 +7,7 @@ import pytest
 from hermes_cli.gateway_openbsd import (
     CrontabReadError,
     boot_line_installed,
+    boot_line_profile,
     cron_marker,
     install_boot_line,
     merge_crontab,
@@ -144,6 +145,51 @@ def test_uninstall_of_absent_line_does_not_write():
 
     uninstall_boot_line(_HOME, "default", run=run)
     assert calls == [["crontab", "-l"]]
+
+
+def test_boot_line_profile_finds_only_the_matching_home():
+    line = render_cron_line([_BINARY, "gateway", "run"], _HOME, "default")
+
+    def run(argv, **kwargs):
+        class R:
+            returncode = 0
+            stdout = line + "\n"
+            stderr = ""
+        return R()
+
+    assert boot_line_profile(_HOME, run=run) == "default"
+    assert boot_line_profile(_HOME + "-other", run=run) is None
+
+
+def test_runtime_discovery_finds_the_openbsd_crontab_service(monkeypatch, tmp_path):
+    from hermes_cli import gateway_runtime_service as service
+
+    home = (tmp_path / ".hermes").resolve()
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", lambda target: "default")
+    monkeypatch.setattr("gateway.status.get_running_pid",
+                        lambda path, cleanup_stale=True: 4321 if cleanup_stale is False else None)
+    found = service._openbsd(home, deadline=0.0)
+    assert found is not None
+    assert found.backend == "openbsd"
+    assert found.running is True
+    assert found.home == home
+
+
+def test_runtime_start_targets_the_openbsd_service_home(monkeypatch, tmp_path):
+    import hermes_constants
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_runtime_service as service
+
+    home = (tmp_path / ".hermes").resolve()
+    calls = []
+    monkeypatch.setattr(hermes_constants, "set_hermes_home_override",
+                        lambda target: calls.append(("home", target)) or "token")
+    monkeypatch.setattr(hermes_constants, "reset_hermes_home_override",
+                        lambda token: calls.append(("reset", token)))
+    monkeypatch.setattr(gw, "_openbsd_start_gateway", lambda **kwargs: calls.append(("start", kwargs)))
+    existing = service.ExistingService("openbsd", (), False, home=home)
+    service.start_existing_gateway_service(existing, deadline=0.0)
+    assert calls == [("home", home), ("start", {}), ("reset", "token")]
 
 
 def test_boot_line_installed_matches_only_its_profile():

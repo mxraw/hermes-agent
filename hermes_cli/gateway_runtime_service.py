@@ -71,6 +71,7 @@ class ExistingService:
     backend: str
     start_argv: tuple[str, ...]
     running: bool = False
+    home: Path | None = None
 
 
 def _run(argv: list[str] | tuple[str, ...], deadline: float, *, encoding: str | None = "utf-8",
@@ -307,24 +308,38 @@ def _windows(home: Path, deadline: float) -> ExistingService | None:
     return None
 
 
+def _openbsd(home: Path, deadline: float) -> ExistingService | None:
+    from gateway.status import get_running_pid
+    from hermes_cli.gateway_openbsd import boot_line_profile
+    home = Path(home).resolve()
+    if boot_line_profile(str(home)) is None:
+        return None
+    running = get_running_pid(home / "gateway.pid", cleanup_stale=False) is not None
+    return ExistingService("openbsd", (), running, home=home)
+
+
 def _no_supervisor(home: Path, deadline: float) -> None:
-    """No service manager to query. Android/Termux and the BSDs have none (main refuses
-    ``gateway install/start`` there and says to run the gateway directly): an unmanaged
-    detached start is the only owner. Python 3.13+ reports ``sys.platform == "android"``;
-    CPython suffixes the BSD release major (``openbsd8``, ``freebsd14``, ``netbsd10``),
-    which an exact platform table never matches. Older Termux interpreters report linux
-    and reach the systemd probe, which finds no unit and lands on the same unmanaged start."""
+    """No service manager to query. Android/Termux and the remaining BSDs have none: an
+    unmanaged detached start is the only owner. Python 3.13+ reports ``sys.platform ==
+    "android"`` and CPython suffixes the BSD release major (``freebsd14``, ``netbsd10``);
+    older Termux interpreters report linux and reach the systemd probe, which finds no unit
+    and lands on the same unmanaged start."""
 
 
 # CPython's sys.platform on the BSDs is ``openbsd8`` / ``freebsd14`` / ``netbsd10`` (release
-# major appended). None of them has systemd, launchd, or Task Scheduler.
-_NO_SUPERVISOR_PREFIXES = ("openbsd", "freebsd", "netbsd", "dragonfly")
+# major appended). OpenBSD has its own probe; the others have no supervisor.
+_BSD_NO_SUPERVISOR_PREFIXES = ("freebsd", "netbsd", "dragonfly")
 
 
 def _supervisor_backend(platform: str):
-    if platform.startswith(_NO_SUPERVISOR_PREFIXES):
+    fixed = {"linux": _systemd, "darwin": _launchd, "win32": _windows, "android": _no_supervisor}.get(platform)
+    if fixed is not None:
+        return fixed
+    if platform.startswith("openbsd"):
+        return _openbsd
+    if platform.startswith(_BSD_NO_SUPERVISOR_PREFIXES):
         return _no_supervisor
-    return {"linux": _systemd, "darwin": _launchd, "win32": _windows, "android": _no_supervisor}.get(platform)
+    return None
 
 
 def discover_existing_gateway_service(home: Path, *, deadline: float) -> ExistingService | None:
@@ -353,6 +368,19 @@ def start_existing_gateway_service(service: ExistingService, *, deadline: float)
             raise TimeoutError from None
         except (OSError, RuntimeError, ValueError) as exc:
             raise RuntimeStartError("service_start_failed") from exc
+        return
+    if service.backend == "openbsd":
+        from hermes_cli import gateway as gw
+        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+        if service.home is None:
+            raise RuntimeStartError("service_identity_unverified")
+        token = set_hermes_home_override(service.home)
+        try:
+            gw._openbsd_start_gateway()
+        except (OSError, ValueError) as exc:
+            raise RuntimeStartError("service_start_failed") from exc
+        finally:
+            reset_hermes_home_override(token)
         return
     try:
         result = _run(service.start_argv, deadline, encoding=None)
