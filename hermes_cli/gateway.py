@@ -5084,8 +5084,8 @@ def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = No
         command = system_boot_command(username, home, command)
     log_dir = Path(home) / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
-    log = open(log_dir / "gateway.log", "a", encoding="utf-8")
-    subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
+    with open(log_dir / "gateway.log", "a", encoding="utf-8") as log:
+        subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
 
 
 def _openbsd_gateway_command_for(hermes_home: str) -> list[str]:
@@ -5095,12 +5095,6 @@ def _openbsd_gateway_command_for(hermes_home: str) -> list[str]:
         PROJECT_ROOT, [*shlex.split(_profile_arg(hermes_home)), "gateway", "run"],
         home=hermes_home, python=sys.executable,
     )
-
-
-def _openbsd_gateway_command() -> list[str]:
-    from hermes_cli.config import get_hermes_home
-
-    return _openbsd_gateway_command_for(str(get_hermes_home().resolve()))
 
 
 def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None,
