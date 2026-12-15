@@ -149,7 +149,7 @@ def test_uninstall_of_absent_line_does_not_write():
             stderr = ""
         return R()
 
-    uninstall_boot_line(_HOME, "default", run=run)
+    assert uninstall_boot_line(_HOME, "default", run=run) is False
     assert calls == [["crontab", "-l"]]
 
 
@@ -445,16 +445,27 @@ def test_restart_all_as_host_starts_the_openbsd_gateway(monkeypatch):
     assert calls == [{"system": False}]
 
 
-def test_openbsd_uninstall_removes_the_boot_line_and_stops_the_gateway(monkeypatch):
+def test_openbsd_uninstall_removes_the_boot_line_and_stops_the_gateway(monkeypatch, capsys):
     import hermes_cli.gateway as gw
 
     calls = []
     monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, _HOME, "default"))
     monkeypatch.setattr("hermes_cli.gateway_openbsd.uninstall_boot_line",
-                        lambda *args: calls.append(("uninstall", args)))
+                        lambda *args: calls.append(("uninstall", args)) or True)
     monkeypatch.setattr(gw, "stop_profile_gateway", lambda: calls.append(("stop", None)) or True)
     gw._openbsd_service_call("uninstall", False)
     assert calls == [("uninstall", (_HOME, "default")), ("stop", None)]
+    assert "Removed crontab boot entry" in capsys.readouterr().out
+
+
+def test_openbsd_uninstall_absent_boot_line_does_not_claim_removal(monkeypatch, capsys):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, _HOME, "default"))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.uninstall_boot_line", lambda *args: False)
+    monkeypatch.setattr(gw, "stop_profile_gateway", lambda: False)
+    gw._openbsd_service_call("uninstall", False)
+    assert "Removed crontab boot entry" not in capsys.readouterr().out
 
 
 def test_disable_login_service_on_openbsd_keeps_the_gateway_running(monkeypatch):
