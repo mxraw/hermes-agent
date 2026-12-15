@@ -198,6 +198,17 @@ def test_runtime_discovery_bounds_the_crontab_read(monkeypatch, tmp_path):
     assert 0 < seen["timeout"] <= 10
 
 
+def test_runtime_discovery_treats_a_missing_crontab_binary_as_unmanaged(monkeypatch, tmp_path):
+    import time
+    from hermes_cli import gateway_runtime_service as service
+
+    def missing(target, timeout=None):
+        raise FileNotFoundError("crontab")
+
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", missing)
+    assert service._openbsd((tmp_path / ".hermes").resolve(), deadline=time.monotonic() + 5) is None
+
+
 def test_runtime_discovery_reports_a_crontab_read_failure(monkeypatch, tmp_path):
     import time
     from hermes_cli import gateway_runtime_service as service
