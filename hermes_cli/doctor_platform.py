@@ -1024,6 +1024,11 @@ def _check_command_installation(should_fix: bool, f: Finding) -> None:
             check_warn(f"Hermes command not on PATH ({method}-managed)")
             f.manual_issues.append(_python_repair_hint())
         return
+    if sys.platform.startswith("openbsd") and method == "unknown":
+        command = shutil.which("hermes")
+        if command:
+            check_ok(f"Hermes command installed by the OpenBSD package ({command})")
+            return
     resolved = _resolve_command_entry_point(PROJECT_ROOT, f)
     if resolved is None:
         return
