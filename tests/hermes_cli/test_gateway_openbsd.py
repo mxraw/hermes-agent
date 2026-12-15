@@ -226,6 +226,7 @@ def test_crontab_read_errors_get_actionable_gateway_guidance():
     assert lines is not None
     assert "crontab" in lines[0].lower()
     assert any("permission denied" in line for line in lines)
+    assert "retry" in lines[-1].lower()
 
 
 def test_openbsd_scope_resolves_a_numeric_run_as_user(monkeypatch):
