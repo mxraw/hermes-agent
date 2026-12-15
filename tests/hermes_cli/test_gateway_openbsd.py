@@ -251,6 +251,47 @@ def test_cmd_restart_uses_openbsd_backend_without_crontab(monkeypatch):
     assert calls == [("openbsd", "restart", False)]
 
 
+def test_system_restart_stops_the_target_home_gateway(monkeypatch):
+    import hermes_constants
+    import hermes_cli.gateway as gw
+
+    calls = []
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (_USER, _HOME, "default"))
+    monkeypatch.setattr(hermes_constants, "set_hermes_home_override",
+                        lambda home: calls.append(("home", home)) or "token")
+    monkeypatch.setattr(hermes_constants, "reset_hermes_home_override",
+                        lambda token: calls.append(("reset", token)))
+    monkeypatch.setattr(gw, "stop_profile_gateway", lambda: calls.append(("stop", None)) or True)
+    monkeypatch.setattr(gw, "_wait_for_gateway_exit", lambda **kwargs: calls.append(("wait", None)))
+    monkeypatch.setattr(gw, "_wait_for_api_server_port_free", lambda: calls.append(("port", None)))
+    monkeypatch.setattr(gw, "_forget_host_gateway_probe", lambda: calls.append(("forget", None)))
+    monkeypatch.setattr(gw, "_openbsd_start_gateway", lambda **kwargs: calls.append(("start", kwargs)))
+    gw._openbsd_service_call("restart", True)
+    assert calls == [
+        ("home", _HOME), ("stop", None), ("wait", None), ("port", None), ("forget", None),
+        ("reset", "token"), ("start", {"system": True, "run_as_user": None}),
+    ]
+
+
+def test_cmd_stop_system_routes_to_the_openbsd_backend(monkeypatch):
+    import argparse
+    import hermes_cli.gateway as gw
+
+    args = argparse.Namespace(system=True, all=False)
+    calls = []
+    monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *args: None)
+    monkeypatch.setattr("hermes_cli.gateway_profile_lifecycle.profile_lifecycle", lambda *args: False)
+    monkeypatch.setattr(gw, "find_gateway_pids", lambda *args, **kwargs: [4321])
+    monkeypatch.setattr("hermes_cli.gateway_lifecycle_guards.refuse_while_sessions_live", lambda *args: None)
+    monkeypatch.setattr(gw, "_dispatch_all_via_service_manager_if_s6", lambda *args: False)
+    monkeypatch.setattr(gw, "_dispatch_via_service_manager_if_s6", lambda *args: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "_service_call", lambda *args: calls.append(args))
+    gw._cmd_stop(args)
+    assert calls == [("openbsd", "stop", True)]
+
+
 def test_status_host_kind_is_openbsd(monkeypatch):
     import hermes_cli.gateway as gw
 
