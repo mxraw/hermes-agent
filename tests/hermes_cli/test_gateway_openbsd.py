@@ -475,6 +475,17 @@ def test_prepare_openbsd_logs_rejects_a_symlinked_log_dir(tmp_path):
     assert not (real / "gateway.log").exists()
 
 
+def test_install_openbsd_disabled_does_not_prepare_logs(monkeypatch, tmp_path):
+    import hermes_cli.gateway as gw
+
+    home = str(tmp_path / ".hermes")
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, home, "default"))
+    monkeypatch.setattr(gw, "_prepare_openbsd_logs", lambda *args: pytest.fail("must not create logs"))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed", lambda *args, **kwargs: False)
+    gw._install_openbsd_from_cli(system=False, start_now=False, start_on_login=False)
+    assert not (tmp_path / ".hermes" / "logs").exists()
+
+
 def test_system_install_owns_the_log_dir_and_file(monkeypatch, tmp_path):
     import pwd
     import types
@@ -486,10 +497,11 @@ def test_system_install_owns_the_log_dir_and_file(monkeypatch, tmp_path):
     monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
     monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (_USER, str(home), "default"))
     monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed", lambda *args, **kwargs: False)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.install_boot_line", lambda *args, **kwargs: None)
     monkeypatch.setattr(gw.os, "chown", lambda path, uid, gid, **kwargs: chowned.append((Path(path).name, uid, gid)))
     monkeypatch.setattr(gw.os, "fchown", lambda fd, uid, gid: chowned.append(("gateway.log", uid, gid)))
     monkeypatch.setattr(pwd, "getpwnam", lambda name: types.SimpleNamespace(pw_uid=1001, pw_gid=1001))
-    gw._install_openbsd_from_cli(system=True, run_as_user=_USER, start_now=False, start_on_login=False)
+    gw._install_openbsd_from_cli(system=True, run_as_user=_USER, start_now=False, start_on_login=True)
     assert ("logs", 1001, 1001) in chowned
     assert ("gateway.log", 1001, 1001) in chowned
     assert (home / "logs" / "gateway.log").exists()
