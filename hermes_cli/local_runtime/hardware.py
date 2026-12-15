@@ -168,6 +168,21 @@ def _ram_bytes() -> tuple[int, int]:
                 if pages > 0:
                     avail = pages * page
             return total, avail
+        if sys.platform.startswith("openbsd"):
+            total = int(_stdout("/sbin/sysctl", "-n", "hw.physmem").strip() or 0)
+            if total <= 0:
+                return 0, 0
+            avail = total // 2  # conservative when vmstat has no page counts
+            with suppress(OSError, ValueError):
+                fields = {}
+                for line in _stdout("/usr/bin/vmstat", "-s").splitlines():
+                    match = re.match(r"\s*(\d+) (bytes per page|pages free|pages inactive)\s*$", line)
+                    if match:
+                        fields[match.group(2)] = int(match.group(1))
+                page, free = fields.get("bytes per page"), fields.get("pages free")
+                if page and free is not None:
+                    avail = min(total, (free + fields.get("pages inactive", 0)) * page)
+            return total, avail
         if sys.platform.startswith("linux"):
             meminfo = _linux_meminfo_text()
             if meminfo is not None:

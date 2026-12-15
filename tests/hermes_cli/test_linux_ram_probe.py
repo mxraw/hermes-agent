@@ -54,6 +54,25 @@ def test_unusable_meminfo_is_not_a_reading():
     ) is None
 
 
+def test_openbsd_ram_bytes_uses_physmem_and_vmstat(monkeypatch):
+    monkeypatch.delattr(ctypes, "windll", raising=False)
+    monkeypatch.setattr(hw.sys, "platform", "openbsd8")
+
+    def _stdout(*argv):
+        if argv == ("/sbin/sysctl", "-n", "hw.physmem"):
+            return f"{12 * GIB}\n"
+        if argv == ("/usr/bin/vmstat", "-s"):
+            return ("       4096 bytes per page\n"
+                    "  100 pages managed\n"
+                    "   40 pages free\n"
+                    "   10 pages inactive\n")
+        raise AssertionError(f"unexpected probe: {argv}")
+
+    monkeypatch.setattr(hw, "_stdout", _stdout)
+
+    assert hw._ram_bytes() == (12 * GIB, 50 * 4096)
+
+
 def test_ram_bytes_uses_injected_meminfo_including_zero(monkeypatch):
     _as_linux(monkeypatch)
     monkeypatch.setattr(
