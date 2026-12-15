@@ -619,6 +619,23 @@ def test_cmd_stop_system_routes_to_the_openbsd_backend(monkeypatch):
     assert calls == [("openbsd", "stop", True)]
 
 
+def test_doctor_accepts_an_openbsd_packaged_command(monkeypatch, tmp_path, capsys):
+    from hermes_cli import doctor, doctor_platform
+
+    project = tmp_path / "site-packages"
+    project.mkdir()
+    monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+    monkeypatch.setattr(doctor, "PROJECT_ROOT", project)
+    monkeypatch.setattr("hermes_cli.config.detect_install_method", lambda root: "unknown")
+    monkeypatch.setattr(doctor_platform.shutil, "which",
+                        lambda name: "/usr/local/bin/hermes" if name == "hermes" else None)
+    finding = doctor_platform._check_command_installation(False)
+    out = capsys.readouterr().out
+    assert "OpenBSD package" in out
+    assert finding.issues == []
+    assert finding.manual_issues == []
+
+
 def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     from hermes_cli import doctor_platform
     import hermes_cli.gateway as gw
