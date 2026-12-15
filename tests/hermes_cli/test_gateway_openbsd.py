@@ -941,14 +941,15 @@ def test_service_state_probes_treat_crontab_read_errors_as_not_installed(monkeyp
     from hermes_cli.gateway_openbsd import CrontabReadError
     import hermes_cli.gateway as gw
 
-    def fail(*args, **kwargs):
-        raise CrontabReadError("crontab: permission denied")
+    for error in (CrontabReadError("crontab: permission denied"), FileNotFoundError("crontab")):
+        def fail(*args, _error=error, **kwargs):
+            raise _error
 
-    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
-    monkeypatch.setattr(gw, "get_hermes_home", lambda: tmp_path)
-    monkeypatch.setattr(gw, "_openbsd_profile", lambda: "default")
-    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed", fail)
-    assert gw._is_service_installed() is False
+        monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+        monkeypatch.setattr(gw, "get_hermes_home", lambda: tmp_path)
+        monkeypatch.setattr(gw, "_openbsd_profile", lambda: "default")
+        monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed", fail)
+        assert gw._is_service_installed() is False
 
 
 def test_service_enabled_openbsd_system_checks_the_target_home(monkeypatch):
