@@ -5188,7 +5188,8 @@ def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = No
     if username:
         command = system_boot_command(username, home, command)
     log_file = _prepare_openbsd_logs(username, home)
-    with open(log_file, "a", encoding="utf-8") as log:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(log_file, flags, 0o644), "a", encoding="utf-8") as log:
         child = subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
     if getattr(child, "pid", None):
         from hermes_cli._subprocess_compat import reap_in_background
