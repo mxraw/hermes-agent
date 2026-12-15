@@ -221,6 +221,20 @@ def test_get_service_pids_includes_openbsd_crontab_services(monkeypatch):
     assert gw._get_service_pids(all_profiles=True) == {111, 222}
 
 
+def test_get_service_pids_ignores_unreadable_openbsd_crontab(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    def missing():
+        raise FileNotFoundError("crontab")
+
+    monkeypatch.setattr(gw, "supports_systemd_services", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr(gw, "is_windows", lambda: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_homes", missing)
+    assert gw._get_service_pids() == set()
+
+
 def test_boot_line_profile_finds_only_the_matching_home():
     line = render_cron_line([_BINARY, "gateway", "run"], _HOME, "default")
 
