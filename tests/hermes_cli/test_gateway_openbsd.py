@@ -193,7 +193,7 @@ def test_runtime_discovery_bounds_the_crontab_read(monkeypatch, tmp_path):
     assert 0 < seen["timeout"] <= 10
 
 
-def test_runtime_start_targets_the_openbsd_service_home(monkeypatch, tmp_path):
+def test_runtime_start_targets_the_openbsd_service_home(monkeypatch, tmp_path, capsys):
     import hermes_constants
     import hermes_cli.gateway as gw
     from hermes_cli import gateway_runtime_service as service
@@ -207,7 +207,8 @@ def test_runtime_start_targets_the_openbsd_service_home(monkeypatch, tmp_path):
     monkeypatch.setattr(gw, "_openbsd_start_gateway", lambda **kwargs: calls.append(("start", kwargs)))
     existing = service.ExistingService("openbsd", (), False, home=home)
     service.start_existing_gateway_service(existing, deadline=0.0)
-    assert calls == [("home", home), ("start", {}), ("reset", "token")]
+    assert calls == [("home", home), ("start", {"announce": False}), ("reset", "token")]
+    assert capsys.readouterr().out == ""
 
 
 def test_boot_line_installed_matches_only_its_profile():

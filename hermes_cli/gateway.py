@@ -5144,7 +5144,8 @@ def _prepare_openbsd_logs(username: str | None, home: str) -> Path:
     return log_file
 
 
-def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = None) -> None:
+def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = None,
+                           announce: bool = True) -> None:
     """Background the gateway once. A live pid is left alone, as ``systemctl start`` would."""
     from gateway.status import get_running_pid
     from hermes_cli.gateway_openbsd import system_boot_command
@@ -5159,7 +5160,8 @@ def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = No
     log_file = _prepare_openbsd_logs(username, home)
     with open(log_file, "a", encoding="utf-8") as log:
         subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
-    print("✓ Started gateway in the background")
+    if announce:
+        print("✓ Started gateway in the background")
 
 
 def _openbsd_gateway_command_for(hermes_home: str) -> list[str]:
