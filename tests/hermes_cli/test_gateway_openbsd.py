@@ -35,6 +35,12 @@ def test_render_cron_line_does_not_use_bare_hermes():
     assert line.endswith(f">> {_HOME}/logs/gateway.log 2>&1 # hermes-gateway home={_HOME} profile=default")
 
 
+def test_render_cron_line_quotes_command_dir_with_spaces():
+    line = render_cron_line(["/opt/hermes app/bin/python", "-m", "hermes_cli.main"], _HOME, "default")
+    assert "PATH='/usr/local/bin:/usr/bin:/bin:/opt/hermes app/bin'" in line
+    assert "'/opt/hermes app/bin/python' -m hermes_cli.main" in line
+
+
 def test_render_cron_line_quotes_log_path_with_spaces():
     home = "/home/al ice/.hermes"
     line = render_cron_line([_BINARY, "gateway", "run"], home, "default")
