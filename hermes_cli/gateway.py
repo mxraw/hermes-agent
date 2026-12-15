@@ -5054,16 +5054,26 @@ def _openbsd_service_call(verb: str, system: bool | None) -> None:
     if verb == "start":
         _openbsd_start_gateway(system=bool(system), run_as_user=None)
         return
-    if verb == "stop":
-        if stop_profile_gateway():
-            print("✓ Stopped gateway for this profile")
-        return
+    token = None
+    if system:
+        from hermes_constants import set_hermes_home_override
+        token = set_hermes_home_override(home)
+    try:
+        if verb == "stop":
+            if stop_profile_gateway():
+                print("✓ Stopped gateway for this profile")
+            return
+        if verb == "restart":
+            if stop_profile_gateway():
+                print("✓ Stopped gateway for this profile")
+            _wait_for_gateway_exit(timeout=10.0, force_after=5.0)
+            _wait_for_api_server_port_free()
+            _forget_host_gateway_probe()
+    finally:
+        if token is not None:
+            from hermes_constants import reset_hermes_home_override
+            reset_hermes_home_override(token)
     if verb == "restart":
-        if stop_profile_gateway():
-            print("✓ Stopped gateway for this profile")
-        _wait_for_gateway_exit(timeout=10.0, force_after=5.0)
-        _wait_for_api_server_port_free()
-        _forget_host_gateway_probe()
         _openbsd_start_gateway(system=bool(system), run_as_user=None)
         print("✓ Gateway restarted")
         return
@@ -5280,6 +5290,9 @@ def _cmd_stop(args):
     if stop_all and _dispatch_all_via_service_manager_if_s6("stop"):
         return
     if not stop_all and _dispatch_via_service_manager_if_s6("stop"):
+        return
+    if system and is_openbsd():
+        _service_call("openbsd", "stop", system)
         return
 
     if stop_all:
