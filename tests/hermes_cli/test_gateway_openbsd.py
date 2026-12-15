@@ -433,6 +433,15 @@ def test_start_does_not_spawn_when_pid_is_alive(monkeypatch):
     assert spawned == []
 
 
+def test_quiet_start_does_not_print_when_already_running(monkeypatch, capsys):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, _HOME, "default"))
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda *args, **kwargs: 4242)
+    gw._openbsd_start_gateway(announce=False)
+    assert capsys.readouterr().out == ""
+
+
 def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path, capsys):
     import builtins
     import hermes_cli.gateway as gw

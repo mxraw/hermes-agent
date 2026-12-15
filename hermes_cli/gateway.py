@@ -5177,7 +5177,8 @@ def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = No
 
     username, home, _profile = _openbsd_scope(system, run_as_user)
     if live_gateway_pid_for_home(Path(home)) is not None:
-        print("✓ Gateway already running")
+        if announce:
+            print("✓ Gateway already running")
         return
     command = _openbsd_gateway_command_for(home)
     if username:
