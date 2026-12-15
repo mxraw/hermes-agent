@@ -159,6 +159,21 @@ def test_install_openbsd_installs_and_starts_by_default(monkeypatch, tmp_path):
     assert calls[1] == ("start", {"system": False, "run_as_user": None})
 
 
+def test_openbsd_restart_stops_and_starts_in_background(monkeypatch, tmp_path):
+    import hermes_cli.gateway as gw
+
+    home = str(tmp_path / ".hermes")
+    calls = []
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, home, "default"))
+    monkeypatch.setattr(gw, "stop_profile_gateway", lambda: calls.append("stop") or True)
+    monkeypatch.setattr(gw, "_wait_for_gateway_exit", lambda **kwargs: calls.append("wait"))
+    monkeypatch.setattr(gw, "_wait_for_api_server_port_free", lambda: calls.append("port"))
+    monkeypatch.setattr(gw, "_forget_host_gateway_probe", lambda: calls.append("forget"))
+    monkeypatch.setattr(gw, "_openbsd_start_gateway", lambda **kwargs: calls.append(("start", kwargs)))
+    gw._openbsd_service_call("restart", False)
+    assert calls == ["stop", "wait", "port", "forget", ("start", {"system": False, "run_as_user": None})]
+
+
 def test_status_host_kind_is_openbsd(monkeypatch):
     import hermes_cli.gateway as gw
 
