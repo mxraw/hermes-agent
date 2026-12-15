@@ -21,7 +21,7 @@ _HOST_NAMES = frozenset({
     "PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "TZ", "LANG", "LANGUAGE",
     "TMPDIR", "TMP", "TEMP", "PYTHONPATH", "PYTHONUTF8", "PYTHONIOENCODING", "VIRTUAL_ENV", "CONDA_PREFIX",
     # The user systemd manager (a gateway started from a system unit still scopes its children).
-    "DBUS_SESSION_BUS_ADDRESS", "SUDO_USER",
+    "DBUS_SESSION_BUS_ADDRESS", "SUDO_USER", "DOAS_USER",
     # The login session's agent and display sockets (git over ssh, browser/computer-use tools).
     "SSH_AUTH_SOCK", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
     # TLS trust and proxies are the host's network, which a cold-started gateway needs to reach a provider.

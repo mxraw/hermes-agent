@@ -8,7 +8,7 @@ def test_keeps_host_plumbing_and_hermes_location(tmp_path):
            "https_proxy": "http://p", "HERMES_HOME": "/h", "XDG_RUNTIME_DIR": "/run/user/1",
            "XDG_STATE_HOME": "/s", "HERMES_GATEWAY_LOCK_DIR": "/locks", "HERMES_DISABLE_LAZY_INSTALLS": "1",
            "SSH_AUTH_SOCK": "/run/user/1/ssh-agent.sock", "DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-0",
-           "XAUTHORITY": "/home/u/.Xauthority"}
+           "XAUTHORITY": "/home/u/.Xauthority", "DOAS_USER": "u"}
     assert worker_client_env(env, tmp_path / "assignee") == env
 
 
