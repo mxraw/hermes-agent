@@ -1486,14 +1486,18 @@ def get_gateway_runtime_snapshot(system: bool = False) -> GatewayRuntimeSnapshot
         from hermes_constants import reset_hermes_home_override, set_hermes_home_override
 
         try:
-            _username, home, _profile = _openbsd_scope(True, None)
+            _username, home, profile = _openbsd_scope(True, None)
         except (ValueError, RuntimeError):
             home = None
         if home:
+            from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_installed
             token = set_hermes_home_override(home)
             try:
                 gateway_pids = tuple(find_gateway_pids())
-                installed = _is_service_installed()
+                try:
+                    installed = boot_line_installed(home, profile)
+                except (CrontabReadError, OSError):
+                    installed = False
             finally:
                 reset_hermes_home_override(token)
             if installed:
