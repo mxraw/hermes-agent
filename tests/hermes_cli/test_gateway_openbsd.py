@@ -1187,6 +1187,16 @@ def test_service_state_probes_treat_crontab_read_errors_as_not_installed(monkeyp
         assert gw._is_service_installed() is False
 
 
+def test_service_installed_skips_openbsd_crontab_in_a_container(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "is_container", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed",
+                        lambda *args, **kwargs: pytest.fail("container must not read crontab"))
+    assert gw._is_service_installed() is False
+
+
 def test_service_enabled_openbsd_system_checks_the_target_home(monkeypatch):
     import hermes_cli.gateway as gw
     from hermes_cli.gateway_setup_service import service_enabled
