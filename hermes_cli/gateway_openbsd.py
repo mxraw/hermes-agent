@@ -49,19 +49,25 @@ def render_cron_line(command: list[str], hermes_home: str, profile: str) -> str:
     return f"@reboot PATH={path} {quoted} >> {hermes_home}/logs/gateway.log 2>&1 {cron_marker(hermes_home, profile)}"
 
 
+def _has_marker(line: str, marker: str) -> bool:
+    """True for this exact marker, not a longer profile name sharing its prefix."""
+    stripped = line.rstrip()
+    return stripped == marker or stripped.endswith(" " + marker) or stripped.endswith("\t" + marker)
+
+
 def merge_crontab(existing: str, line: str, marker: str) -> str:
     """Replace any line carrying ``marker`` and keep every other line."""
-    kept = [item for item in existing.splitlines() if marker not in item]
+    kept = [item for item in existing.splitlines() if not _has_marker(item, marker)]
     kept.append(line)
     return "\n".join(kept) + "\n"
 
 
 def remove_marked_lines(existing: str, marker: str) -> str:
     """Drop lines carrying ``marker``. Other lines stay, including their order."""
-    kept = [item for item in existing.splitlines() if marker not in item]
+    kept = [item for item in existing.splitlines() if not _has_marker(item, marker)]
     if not kept:
         return ""
-    return "\n".join(kept) + ("\n" if existing.endswith("\n") or kept else "")
+    return "\n".join(kept) + "\n"
 
 
 def _read_crontab(run: Callable) -> str:
@@ -84,7 +90,7 @@ def _write_crontab(text: str, run: Callable) -> None:
 def boot_line_installed(hermes_home: str, profile: str, run: Callable = subprocess.run) -> bool:
     """Whether this profile's ``@reboot`` line is in the user's crontab."""
     marker = cron_marker(hermes_home, profile)
-    return any(marker in line for line in _read_crontab(run).splitlines())
+    return any(_has_marker(line, marker) for line in _read_crontab(run).splitlines())
 
 
 def install_boot_line(command: list[str], hermes_home: str, profile: str, run: Callable = subprocess.run) -> None:
