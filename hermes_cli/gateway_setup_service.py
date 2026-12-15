@@ -156,6 +156,9 @@ def disable_login_service(args) -> None:
             still_on = True
         else:
             still_on = _probe_login_enabled(gw, backend, warning=probe_warning)
+    elif backend == "openbsd":
+        gw._service_call(backend, "uninstall", getattr(args, "system", False))
+        still_on = _probe_login_enabled(gw, backend, warning=probe_warning)
     if still_on is True:
         gw.print_error("Could not turn off start at login; the gateway service is still enabled.")
         raise SystemExit(1)
@@ -212,6 +215,8 @@ def service_enabled(backend: str | None, *, system: bool | None = None) -> bool:
         return _launchd_login_enabled(gw)
     if backend == "windows":
         return bool(gw._gw_windows().is_installed())
+    if backend == "openbsd":
+        return gw._is_service_installed()
     return False
 
 
@@ -479,6 +484,8 @@ def _wizard_install_service(backend: str) -> None:
             scope, did_install = gw.install_linux_gateway_from_setup(force=False, enable_on_startup=True)
         elif backend == "launchd":
             gw.launchd_install(force=False)
+        elif backend == "openbsd":
+            gw._install_openbsd_from_cli(system=False, start_now=False)
         else:
             gw._gw_windows().install(force=False, start_now=start_now, start_on_login=True)
         if not did_install or not gw._is_service_installed():
