@@ -24,6 +24,43 @@ def _ready_owner_payload(home):
     }
 
 
+@pytest.mark.platforms("openbsd")
+def test_socket_peer_uid_reads_openbsd_sockpeercred_uid(monkeypatch):
+    import socket
+    import struct
+    from hermes_cli import gateway_runtime_discovery as discovery
+
+    class Sock:
+        def getsockopt(self, level, option, size):
+            assert (level, option, size) == (socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+            return struct.pack("3i", 1234, 5678, 99)  # uid, gid, pid
+
+    assert discovery.socket_peer_uid(Sock()) == 1234
+
+
+@pytest.mark.platforms("openbsd")
+def test_socket_peer_uid_falls_back_to_getpeereid(monkeypatch):
+    import ctypes
+    from types import SimpleNamespace
+    from hermes_cli import gateway_runtime_discovery as discovery
+
+    class Sock:
+        def fileno(self):
+            return 7
+
+    def fake_getpeereid(fd, uid_ref, gid_ref):
+        assert fd == 7
+        uid_ref._obj.value = 4321
+        gid_ref._obj.value = 4321
+        return 0
+
+    monkeypatch.delattr(discovery.socket, "SO_PEERCRED")
+    monkeypatch.setattr(discovery.sys, "platform", "openbsd8")
+    monkeypatch.setattr(ctypes, "CDLL",
+                        lambda *args, **kwargs: SimpleNamespace(getpeereid=fake_getpeereid))
+    assert discovery.socket_peer_uid(Sock()) == 4321
+
+
 @pytest.mark.platforms("linux", "macos")
 def test_discovery_resolves_a_private_overlay_lock_to_its_owner(tmp_path, monkeypatch):
     """ACP task homes share the served profile's lock instead of publishing a socket of their own."""

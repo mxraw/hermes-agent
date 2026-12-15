@@ -105,11 +105,13 @@ def _open_mode(path: Path, mode: int, expected: int) -> DiscoveryError:
 
 def socket_peer_uid(sock: socket.socket) -> int | None:
     """Kernel-reported uid of the process on the other end of a connected AF_UNIX socket
-    (SO_PEERCRED on Linux, getpeereid on macOS); None where neither exists."""
+    (SO_PEERCRED on Linux, getpeereid on the BSDs); None where neither exists."""
     if hasattr(socket, "SO_PEERCRED"):
         import struct
-        return struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1]
-    if sys.platform != "darwin":
+        fields = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        # OpenBSD's struct sockpeercred is uid, gid, pid; Linux's struct ucred is pid, uid, gid.
+        return fields[0] if sys.platform.startswith("openbsd") else fields[1]
+    if not sys.platform.startswith(("darwin", "openbsd", "freebsd", "netbsd", "dragonfly")):
         return None
     import ctypes
     uid, gid = ctypes.c_uint(), ctypes.c_uint()
