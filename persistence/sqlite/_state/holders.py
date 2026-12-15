@@ -418,7 +418,7 @@ def _windows_restart_manager_holders(db_path: Path) -> list[tuple[int, str]]:
         end(session)
 
 
-def _openbsd_fstat_holder_pids(path: str, own_pid: int) -> list[int]:
+def _openbsd_fstat_holder_pids(path: str, own_pid: int | None) -> list[int]:
     """PIDs holding ``path`` open, via OpenBSD's base ``fstat`` utility."""
     result = subprocess.run(["fstat", path], capture_output=True, text=True, timeout=5, check=False)
     if result.returncode != 0:
