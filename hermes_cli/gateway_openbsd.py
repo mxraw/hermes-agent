@@ -71,8 +71,11 @@ def remove_marked_lines(existing: str, marker: str) -> str:
     return "\n".join(kept) + "\n"
 
 
-def _read_crontab(run: Callable) -> str:
-    result = run(["crontab", "-l"], capture_output=True, text=True)
+def _read_crontab(run: Callable, timeout: float | None = None) -> str:
+    kwargs = {"capture_output": True, "text": True}
+    if timeout is not None:
+        kwargs["timeout"] = timeout
+    result = run(["crontab", "-l"], **kwargs)
     stderr = result.stderr or ""
     if missing_crontab(result.returncode, stderr):
         return ""
@@ -94,10 +97,10 @@ def boot_line_installed(hermes_home: str, profile: str, run: Callable = subproce
     return any(_has_marker(line, marker) for line in _read_crontab(run).splitlines())
 
 
-def boot_line_profile(hermes_home: str, run: Callable = subprocess.run) -> str | None:
+def boot_line_profile(hermes_home: str, run: Callable = subprocess.run, timeout: float | None = None) -> str | None:
     """Return the profile named by a boot line for ``hermes_home``, or None."""
     marker = f"# {CRON_TAG} home={hermes_home} profile="
-    for line in _read_crontab(run).splitlines():
+    for line in _read_crontab(run, timeout=timeout).splitlines():
         stripped = line.rstrip()
         index = stripped.rfind(marker)
         if index != -1:
