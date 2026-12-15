@@ -818,7 +818,8 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
 
     monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
     monkeypatch.setattr(gw, "get_hermes_home", lambda: Path(_HOME))
-    monkeypatch.setattr(gw, "find_gateway_pids", lambda *args, **kwargs: [])
+    monkeypatch.setattr(gw, "find_gateway_pids",
+                        lambda *args, **kwargs: pytest.fail("must use the scoped home identity"))
     monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda home: 111)
     monkeypatch.setattr(gw, "_is_service_installed", lambda: True)
     issues = []

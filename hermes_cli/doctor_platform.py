@@ -615,7 +615,7 @@ def _check_openbsd_gateway_crontab(issues: list[str]) -> None:
         check_warn("OpenBSD crontab boot entry not installed")
         issues.append("Install the gateway boot entry: hermes gateway install")
     home = gw.get_hermes_home()
-    if live_gateway_pid_for_home(home) is not None or gw.find_gateway_pids():
+    if live_gateway_pid_for_home(home) is not None:
         check_ok("Gateway running")
     else:
         check_warn("Gateway not running")
