@@ -52,11 +52,16 @@ def _is_sealed(project_root: Path) -> bool:
 
 def check_runtime(project_root: Path) -> str | None:
     """One passive startup verdict; callers only choose stderr or logging."""
-    import pm
     from hermes_cli.steward import read_install_stamp, sealed_steward
 
-    if (Path(project_root) / ".git").exists() and read_install_stamp(project_root).get("updateMechanism") != "self":
+    stamp = read_install_stamp(project_root)
+    checkout = (Path(project_root) / ".git").exists()
+    if not checkout and not stamp:
+        return None  # A packaged install with no checkout or stamp is not PM-owned.
+    if checkout and stamp.get("updateMechanism") != "self":
         return None  # A developer's checkout does not owe managed products.
+
+    import pm
 
     problems = pm.activate(venv_current=_LAUNCH_CURRENCY.pop(Path(project_root).resolve(), None))
     if not problems:
