@@ -152,7 +152,7 @@ def _patch_urllib3_create_connection(module) -> None:
     """Point ``urllib3.util.connection.create_connection`` (its own serial walker) at the racer."""
     if getattr(module.create_connection, "_hermes_happy_eyeballs", False):
         return
-    urllib3_sentinel = module._DEFAULT_TIMEOUT
+    urllib3_sentinel = getattr(module, "_DEFAULT_TIMEOUT", socket._GLOBAL_DEFAULT_TIMEOUT)
 
     def _urllib3_racer(address, timeout=urllib3_sentinel, source_address=None, socket_options=None):
         effective = socket.getdefaulttimeout() if timeout is urllib3_sentinel else timeout
