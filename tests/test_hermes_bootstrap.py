@@ -480,7 +480,17 @@ class TestSuppressPlatformVerConsole:
 
 
 class TestHappyEyeballsSocketConnect:
-    """Importing the bootstrap races IPv6/IPv4 for every sync connect in the process (#114265)."""
+    def test_urllib3_patch_supports_versions_without_default_timeout(self):
+        from types import SimpleNamespace
+        import hermes_bootstrap
+
+        def legacy_create_connection(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT,
+                                     source_address=None, socket_options=None):
+            return None
+
+        module = SimpleNamespace(create_connection=legacy_create_connection)
+        hermes_bootstrap._patch_urllib3_create_connection(module)
+        assert module.create_connection._hermes_happy_eyeballs is True
 
     def test_import_routes_http_client_and_urllib3_connects_through_the_racer(self):
         import http.client
