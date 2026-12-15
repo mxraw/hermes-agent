@@ -46,7 +46,8 @@ def render_cron_line(command: list[str], hermes_home: str, profile: str) -> str:
     cmd_dir = str(Path(command[0]).parent) if command else ""
     path = CRON_PATH if not cmd_dir or cmd_dir in CRON_PATH.split(":") else f"{CRON_PATH}:{cmd_dir}"
     quoted = " ".join(shlex.quote(part) for part in command)
-    return f"@reboot PATH={path} {quoted} >> {hermes_home}/logs/gateway.log 2>&1 {cron_marker(hermes_home, profile)}"
+    log = shlex.quote(f"{hermes_home}/logs/gateway.log")
+    return f"@reboot PATH={path} {quoted} >> {log} 2>&1 {cron_marker(hermes_home, profile)}"
 
 
 def _has_marker(line: str, marker: str) -> bool:

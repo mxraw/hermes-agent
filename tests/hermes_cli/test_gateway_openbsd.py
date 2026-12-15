@@ -30,6 +30,12 @@ def test_render_cron_line_does_not_use_bare_hermes():
     assert line.endswith(f">> {_HOME}/logs/gateway.log 2>&1 # hermes-gateway home={_HOME} profile=default")
 
 
+def test_render_cron_line_quotes_log_path_with_spaces():
+    home = "/home/al ice/.hermes"
+    line = render_cron_line([_BINARY, "gateway", "run"], home, "default")
+    assert f">> '{home}/logs/gateway.log' 2>&1" in line
+
+
 def test_merge_replaces_existing_marker():
     marker = cron_marker(_HOME, "default")
     existing = f"0 * * * * echo keep\n@reboot old {marker}\n"
