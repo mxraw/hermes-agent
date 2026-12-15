@@ -472,6 +472,30 @@ def test_runtime_snapshot_reports_openbsd_crontab_service(monkeypatch):
     assert snapshot.gateway_pids == (4321,)
 
 
+def test_system_runtime_snapshot_uses_the_target_home(monkeypatch):
+    import hermes_constants
+    import hermes_cli.gateway as gw
+
+    calls = []
+    monkeypatch.setattr(gw, "is_termux", lambda: False)
+    monkeypatch.setattr(gw, "is_linux", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (_USER, _HOME, "default"))
+    monkeypatch.setattr(hermes_constants, "set_hermes_home_override",
+                        lambda home: calls.append(("set", home)) or "token")
+    monkeypatch.setattr(hermes_constants, "reset_hermes_home_override",
+                        lambda token: calls.append(("reset", token)))
+    monkeypatch.setattr(gw, "find_gateway_pids", lambda *args, **kwargs: [4321])
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: calls.append(("installed", None)) or True)
+    snapshot = gw.get_gateway_runtime_snapshot(system=True)
+    assert snapshot.manager == "OpenBSD crontab"
+    assert snapshot.service_scope == "system"
+    assert snapshot.gateway_pids == (4321,)
+    assert calls == [("set", _HOME), ("installed", None), ("reset", "token")]
+
+
 def test_service_enabled_tracks_the_openbsd_boot_line(monkeypatch):
     import hermes_cli.gateway as gw
     from hermes_cli.gateway_setup_service import service_enabled
