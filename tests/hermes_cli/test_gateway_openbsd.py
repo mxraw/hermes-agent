@@ -746,6 +746,12 @@ def test_doctor_accepts_an_openbsd_packaged_command(monkeypatch, tmp_path, capsy
     assert finding.issues == []
     assert finding.manual_issues == []
 
+    monkeypatch.setattr(doctor_platform.shutil, "which", lambda name: None)
+    finding = doctor_platform._check_command_installation(False)
+    out = capsys.readouterr().out
+    assert "Hermes command not on PATH" in out
+    assert any("doas pkg_add" in issue for issue in finding.manual_issues)
+
 
 def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     from hermes_cli import doctor_platform
