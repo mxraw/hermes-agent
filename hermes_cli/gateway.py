@@ -5080,6 +5080,34 @@ def _openbsd_service_call(verb: str, system: bool | None) -> None:
     raise RuntimeError(f"OpenBSD gateway has no {verb} supervisor")
 
 
+def _prepare_openbsd_logs(username: str | None, home: str) -> Path:
+    """Ensure the log directory and file belong to the user the gateway runs as."""
+    log_dir = Path(home) / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = log_dir / "gateway.log"
+    owner = None
+    if username and os.geteuid() == 0:
+        import pwd
+        try:
+            account = pwd.getpwnam(username)
+        except KeyError:
+            pass
+        else:
+            owner = (account.pw_uid, account.pw_gid)
+            if not log_dir.is_symlink() and (log_dir.stat().st_uid, log_dir.stat().st_gid) != owner:
+                os.chown(log_dir, *owner, follow_symlinks=False)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(log_file, flags, 0o644)
+    try:
+        if owner is not None:
+            st = os.fstat(fd)
+            if (st.st_uid, st.st_gid) != owner:
+                os.fchown(fd, *owner)
+    finally:
+        os.close(fd)
+    return log_file
+
+
 def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = None) -> None:
     """Background the gateway once. A live pid is left alone, as ``systemctl start`` would."""
     from gateway.status import get_running_pid
@@ -5092,9 +5120,8 @@ def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = No
     command = _openbsd_gateway_command_for(home)
     if username:
         command = system_boot_command(username, home, command)
-    log_dir = Path(home) / "logs"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    with open(log_dir / "gateway.log", "a", encoding="utf-8") as log:
+    log_file = _prepare_openbsd_logs(username, home)
+    with open(log_file, "a", encoding="utf-8") as log:
         subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
 
 
@@ -5113,7 +5140,7 @@ def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None,
         boot_line_installed, install_boot_line, system_boot_command, uninstall_boot_line)
 
     username, home, profile = _openbsd_scope(system, run_as_user)
-    Path(home, "logs").mkdir(parents=True, exist_ok=True)
+    _prepare_openbsd_logs(username, home)
     command = _openbsd_gateway_command_for(home)
     if username:
         command = system_boot_command(username, home, command)

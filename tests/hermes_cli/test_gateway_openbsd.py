@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from hermes_cli.gateway_openbsd import (
@@ -179,6 +181,26 @@ def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path):
     gw._openbsd_start_gateway()
     assert handles[-1] == "popen"
     assert handles[0].closed
+
+
+def test_system_install_owns_the_log_dir_and_file(monkeypatch, tmp_path):
+    import pwd
+    import types
+    import hermes_cli.gateway as gw
+
+    home = tmp_path / ".hermes"
+    home.mkdir()
+    chowned = []
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (_USER, str(home), "default"))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed", lambda *args, **kwargs: False)
+    monkeypatch.setattr(gw.os, "chown", lambda path, uid, gid, **kwargs: chowned.append((Path(path).name, uid, gid)))
+    monkeypatch.setattr(gw.os, "fchown", lambda fd, uid, gid: chowned.append(("gateway.log", uid, gid)))
+    monkeypatch.setattr(pwd, "getpwnam", lambda name: types.SimpleNamespace(pw_uid=1001, pw_gid=1001))
+    gw._install_openbsd_from_cli(system=True, run_as_user=_USER, start_now=False, start_on_login=False)
+    assert ("logs", 1001, 1001) in chowned
+    assert ("gateway.log", 1001, 1001) in chowned
+    assert (home / "logs" / "gateway.log").exists()
 
 
 def test_install_openbsd_respects_start_on_login_false(monkeypatch, tmp_path):
