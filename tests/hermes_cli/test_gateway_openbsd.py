@@ -229,6 +229,14 @@ def test_crontab_read_errors_get_actionable_gateway_guidance():
     assert "retry" in lines[-1].lower()
 
 
+def test_openbsd_system_scope_requires_root_with_doas_hint(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 1000)
+    with pytest.raises(gw.SystemScopeRequiresRootError, match="doas"):
+        gw._openbsd_require_system_root("install")
+
+
 def test_openbsd_scope_resolves_a_numeric_run_as_user(monkeypatch):
     import pwd
     import types
