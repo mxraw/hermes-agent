@@ -5090,15 +5090,20 @@ def _openbsd_gateway_command() -> list[str]:
     return _openbsd_gateway_command_for(str(get_hermes_home().resolve()))
 
 
-def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None, start_now: bool = False) -> None:
-    from hermes_cli.gateway_openbsd import install_boot_line, system_boot_command
+def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None,
+                              start_now: bool = False, start_on_login: bool = True) -> None:
+    from hermes_cli.gateway_openbsd import (
+        boot_line_installed, install_boot_line, system_boot_command, uninstall_boot_line)
 
     username, home, profile = _openbsd_scope(system, run_as_user)
     Path(home, "logs").mkdir(parents=True, exist_ok=True)
     command = _openbsd_gateway_command_for(home)
     if username:
         command = system_boot_command(username, home, command)
-    install_boot_line(command, home, profile)
+    if start_on_login:
+        install_boot_line(command, home, profile)
+    elif boot_line_installed(home, profile):
+        uninstall_boot_line(home, profile)
     if start_now:
         _openbsd_start_gateway(system=system, run_as_user=run_as_user)
 
@@ -5131,12 +5136,17 @@ def _cmd_install(args):
                               start_on_login=getattr(args, 'start_on_login', None),
                               elevated_handoff=getattr(args, 'elevated_handoff', False))
     elif backend == "openbsd":
+        non_interactive = not (hasattr(sys.stdin, "isatty") and sys.stdin.isatty())
         start_now = getattr(args, "start_now", None)
         if start_now is None:
-            non_interactive = not (hasattr(sys.stdin, "isatty") and sys.stdin.isatty())
             start_now = True if non_interactive else prompt_yes_no(
                 "Start the gateway now after installing the service?", True)
-        _install_openbsd_from_cli(system=system, run_as_user=run_as_user, start_now=start_now)
+        start_on_login = getattr(args, "start_on_login", None)
+        if start_on_login is None:
+            start_on_login = True if non_interactive else prompt_yes_no(
+                "Install a per-user crontab line to start the gateway at boot?", True)
+        _install_openbsd_from_cli(system=system, run_as_user=run_as_user,
+                                  start_now=start_now, start_on_login=start_on_login)
     else:
         _handle_no_backend("install", wsl=True, s6=True)
     from hermes_cli.gateway_setup_service import record_installed_choice
