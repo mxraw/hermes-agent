@@ -103,15 +103,21 @@ def test_read_failure_does_not_write():
 
 
 def test_write_failure_raises():
+    seen = {}
+
     def run(argv, **kwargs):
+        if argv == ["crontab", "-"]:
+            seen.update(kwargs)
+
         class R:
             returncode = 0 if argv == ["crontab", "-l"] else 1
             stdout = ""
             stderr = "crontab: permission denied\n"
         return R()
 
-    with pytest.raises(CrontabReadError):
+    with pytest.raises(CrontabReadError, match="permission denied"):
         install_boot_line([_BINARY, "gateway", "run"], _HOME, "default", run=run)
+    assert seen["capture_output"] is True
 
 
 def test_install_of_existing_line_does_not_write():
