@@ -852,6 +852,19 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     assert len(issues) == 2
 
 
+def test_setup_restart_running_gateway_restarts_openbsd(monkeypatch):
+    from hermes_cli import gateway as gw
+    from hermes_cli import setup_platforms
+
+    calls = []
+    monkeypatch.setattr("platform.system", lambda: "OpenBSD")
+    monkeypatch.setattr("hermes_cli.setup.prompt_yes_no", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gw, "_service_backend", lambda: "openbsd")
+    monkeypatch.setattr(gw, "_openbsd_service_call", lambda verb, system: calls.append((verb, system)))
+    setup_platforms._restart_running_gateway(True, False)
+    assert calls == [("restart", False)]
+
+
 def test_openbsd_shell_rc_targets_default_to_ksh(monkeypatch):
     from hermes_cli import doctor_platform
 
