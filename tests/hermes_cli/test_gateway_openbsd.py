@@ -1019,6 +1019,20 @@ def test_openbsd_fstat_holder_parsing(monkeypatch):
     assert holders._openbsd_fstat_holder_pids("/tmp/state.db", 74515) == [999]
 
 
+def test_openbsd_holder_count_uses_fstat(monkeypatch, tmp_path):
+    import types
+    from persistence.sqlite._state import dbfile, holders
+
+    path = tmp_path / "state.db"
+    path.write_bytes(b"SQLite format 3\x00")
+    monkeypatch.setattr(holders.subprocess, "run",
+                        lambda *a, **k: types.SimpleNamespace(
+                            returncode=0,
+                            stdout="USER CMD PID FD\nraw python 123 3\nraw python 456 4\n",
+                            stderr=""))
+    assert dbfile.count_db_holders(path) == 2
+
+
 def test_openbsd_fstat_holder_parsing_fails_closed(monkeypatch):
     from types import SimpleNamespace
     from persistence.sqlite._state import holders
