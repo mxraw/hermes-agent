@@ -497,15 +497,15 @@ def test_start_reaps_the_background_child(monkeypatch, tmp_path):
 
 
 def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path, capsys):
-    import builtins
+    import os as os_mod
     import hermes_cli.gateway as gw
 
     home = tmp_path / ".hermes"
     handles = []
-    real_open = builtins.open
+    real_fdopen = os_mod.fdopen
 
-    def tracked_open(*args, **kwargs):
-        handle = real_open(*args, **kwargs)
+    def tracked_fdopen(*args, **kwargs):
+        handle = real_fdopen(*args, **kwargs)
         handles.append(handle)
         return handle
 
@@ -517,12 +517,24 @@ def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, str(home), "default"))
     monkeypatch.setattr(gw, "_openbsd_gateway_command_for", lambda target: [_BINARY, "gateway", "run"])
     monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda *args, **kwargs: None)
-    monkeypatch.setattr(builtins, "open", tracked_open)
+    monkeypatch.setattr(gw.os, "fdopen", tracked_fdopen)
     monkeypatch.setattr(gw.subprocess, "Popen", fake_popen)
     gw._openbsd_start_gateway()
     assert handles[-1] == "popen"
     assert handles[0].closed
     assert "Started gateway in the background" in capsys.readouterr().out
+
+
+def test_prepare_openbsd_logs_rejects_a_symlinked_log_file(tmp_path):
+    import hermes_cli.gateway as gw
+
+    home = tmp_path / ".hermes"
+    (home / "logs").mkdir(parents=True)
+    target = tmp_path / "target"
+    target.write_text("", encoding="utf-8")
+    (home / "logs" / "gateway.log").symlink_to(target)
+    with pytest.raises(OSError):
+        gw._prepare_openbsd_logs(None, str(home))
 
 
 def test_prepare_openbsd_logs_rejects_a_symlinked_log_dir(tmp_path):
