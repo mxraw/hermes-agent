@@ -108,6 +108,8 @@ def boot_line_homes(run: Callable = subprocess.run) -> set[str]:
     homes: set[str] = set()
     for line in _read_crontab(run).splitlines():
         stripped = line.rstrip()
+        if stripped.lstrip().startswith("#"):
+            continue
         index = stripped.rfind(prefix)
         if index == -1:
             continue
