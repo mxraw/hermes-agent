@@ -5092,6 +5092,7 @@ def _openbsd_service_call(verb: str, system: bool | None) -> None:
     try:
         if verb == "uninstall":
             uninstall_boot_line(home, _profile)
+            print("✓ Removed crontab boot entry")
             if stop_profile_gateway():
                 print("✓ Stopped gateway for this profile")
             return
@@ -5111,7 +5112,6 @@ def _openbsd_service_call(verb: str, system: bool | None) -> None:
             reset_hermes_home_override(token)
     if verb == "restart":
         _openbsd_start_gateway(system=bool(system), run_as_user=None)
-        print("✓ Gateway restarted")
         return
     raise RuntimeError(f"OpenBSD gateway has no {verb} supervisor")
 
@@ -5159,6 +5159,7 @@ def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = No
     log_file = _prepare_openbsd_logs(username, home)
     with open(log_file, "a", encoding="utf-8") as log:
         subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
+    print("✓ Started gateway in the background")
 
 
 def _openbsd_gateway_command_for(hermes_home: str) -> list[str]:
@@ -5182,8 +5183,10 @@ def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None,
         command = system_boot_command(username, home, command)
     if start_on_login:
         install_boot_line(command, home, profile)
+        print("✓ Installed crontab boot entry")
     elif boot_line_installed(home, profile):
         uninstall_boot_line(home, profile)
+        print("✓ Removed crontab boot entry")
     if start_now:
         _openbsd_start_gateway(system=system, run_as_user=run_as_user)
 
@@ -5434,7 +5437,6 @@ def _restart_all_as_host(owner, system: bool, detach: bool = False, owe_online_n
     print("Starting gateway...")
     if is_openbsd():
         _openbsd_start_gateway(system=system)
-        print("✓ Gateway restarted")
         return
     # Even without a registered task, gateway_windows.start() uses the detached launcher.
     kind = _installed_service_kind_for(is_windows)
