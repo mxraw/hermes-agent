@@ -309,7 +309,7 @@ def _windows(home: Path, deadline: float) -> ExistingService | None:
 
 
 def _openbsd(home: Path, deadline: float) -> ExistingService | None:
-    from gateway.status import get_running_pid
+    from gateway.status import live_gateway_pid_for_home
     from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_profile
     home = Path(home).resolve()
     try:
@@ -318,7 +318,7 @@ def _openbsd(home: Path, deadline: float) -> ExistingService | None:
         raise RuntimeStartError("service_manager_unavailable", detail=str(exc)) from exc
     if profile is None:
         return None
-    running = get_running_pid(home / "gateway.pid", cleanup_stale=False) is not None
+    running = live_gateway_pid_for_home(home) is not None
     return ExistingService("openbsd", (), running, home=home)
 
 
