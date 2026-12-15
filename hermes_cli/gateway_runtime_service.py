@@ -327,6 +327,8 @@ def _openbsd(home: Path, deadline: float) -> ExistingService | None:
     home = Path(home).resolve()
     try:
         profile = boot_line_profile(str(home), timeout=remaining(deadline))
+    except FileNotFoundError:
+        return None
     except CrontabReadError as exc:
         raise RuntimeStartError("service_manager_unavailable", detail=str(exc)) from exc
     if profile is None:
