@@ -557,6 +557,16 @@ def _wizard_install_service(backend: str) -> None:
     except subprocess.CalledProcessError as e:
         _gw().print_error(f"  Install failed: {e}")
         _gw().print_info("  You can try manually: hermes gateway install")
+    except RuntimeError as e:
+        from hermes_cli.gateway_command_errors import explain_service_failure
+        lines = explain_service_failure(e)
+        if lines is None:
+            _gw().print_error(f"  Install failed: {e}")
+        else:
+            _gw().print_error(f"  {lines[0]}")
+            for line in lines[1:]:
+                _gw().print_info(f"  {line}")
+        _gw().print_info("  You can try manually: hermes gateway install")
     except SystemExit:
         # The backend installers exit non-zero on a refused write (a unit pinning another home);
         # setup reports it and goes on rather than ending the wizard.
