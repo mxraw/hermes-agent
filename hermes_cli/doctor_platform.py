@@ -483,8 +483,15 @@ def _check_python_environment(should_fix: bool, f: Finding) -> None:
         check_ok(f"Runtime venv staged ({staged})",
                  "(active in this process)" if running_here else "(this process runs outside it)")
     else:
-        check_bool(sys.prefix != sys.base_prefix, "Virtual environment active",
-                   ("Not in virtual environment", "(recommended)"))
+        from hermes_cli.doctor import PROJECT_ROOT
+        from hermes_cli.config import detect_install_method
+        if (sys.platform.startswith("openbsd")
+                and detect_install_method(PROJECT_ROOT) == "unknown"
+                and _is_openbsd_package_layout(PROJECT_ROOT)):
+            check_ok("OpenBSD package install", "(system site-packages)")
+        else:
+            check_bool(sys.prefix != sys.base_prefix, "Virtual environment active",
+                       ("Not in virtual environment", "(recommended)"))
     # macOS TCC interpreter anchor (#95596): dylib-complete re-land of the mechanism reverted in #95563.
     # Silent on non-macOS.
     check_macos_tcc_anchor(should_fix=should_fix)
