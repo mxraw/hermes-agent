@@ -153,6 +153,34 @@ def test_start_does_not_spawn_when_pid_is_alive(monkeypatch):
     assert spawned == []
 
 
+def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path):
+    import builtins
+    import hermes_cli.gateway as gw
+
+    home = tmp_path / ".hermes"
+    handles = []
+    real_open = builtins.open
+
+    def tracked_open(*args, **kwargs):
+        handle = real_open(*args, **kwargs)
+        handles.append(handle)
+        return handle
+
+    def fake_popen(argv, **kwargs):
+        assert not kwargs["stdout"].closed
+        handles.append("popen")
+        return object()
+
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, str(home), "default"))
+    monkeypatch.setattr(gw, "_openbsd_gateway_command_for", lambda target: [_BINARY, "gateway", "run"])
+    monkeypatch.setattr("gateway.status.get_running_pid", lambda *args, **kwargs: None)
+    monkeypatch.setattr(builtins, "open", tracked_open)
+    monkeypatch.setattr(gw.subprocess, "Popen", fake_popen)
+    gw._openbsd_start_gateway()
+    assert handles[-1] == "popen"
+    assert handles[0].closed
+
+
 def test_install_openbsd_respects_start_on_login_false(monkeypatch, tmp_path):
     import hermes_cli.gateway as gw
 
