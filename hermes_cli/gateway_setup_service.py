@@ -214,7 +214,7 @@ def _service_installed_for_scope(gw, backend: str | None, system: bool | None = 
         from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_installed
         try:
             return boot_line_installed(home, profile)
-        except CrontabReadError:
+        except (CrontabReadError, OSError):
             return False
     return gw._is_service_installed()
 
