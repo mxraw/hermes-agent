@@ -656,6 +656,25 @@ def test_ensure_gateway_service_installs_on_openbsd(monkeypatch):
     ]
 
 
+def test_wizard_install_service_reports_a_crontab_read_error(monkeypatch, capsys):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_setup_wizard as wizard
+    from hermes_cli.gateway_openbsd import CrontabReadError
+
+    def fail(**kwargs):
+        raise CrontabReadError("crontab: permission denied")
+
+    monkeypatch.setattr(wizard, "_gw", lambda: gw)
+    monkeypatch.setattr(gw, "is_wsl", lambda: False)
+    monkeypatch.setattr(gw, "prompt_yes_no", lambda *args: True)
+    monkeypatch.setattr(gw, "_install_openbsd_from_cli", fail)
+    wizard._wizard_install_service("openbsd")
+    out = capsys.readouterr().out
+    assert "crontab" in out.lower()
+    assert "permission denied" in out
+    assert "manually" in out.lower()
+
+
 def test_wizard_install_service_handles_openbsd(monkeypatch):
     import hermes_cli.gateway as gw
     from hermes_cli import gateway_setup_wizard as wizard
