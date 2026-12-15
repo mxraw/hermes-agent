@@ -765,7 +765,8 @@ def test_record_installed_choice_uses_system_scope_for_openbsd(monkeypatch):
 
     calls = []
     args = SimpleNamespace(start_on_login=True, system=True)
-    monkeypatch.setattr(gw, "_is_service_installed", lambda: True)
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (_USER, _HOME, "default"))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed", lambda home, profile: True)
     monkeypatch.setattr(setup, "_probe_login_enabled",
                         lambda *a, **kwargs: calls.append(kwargs.get("system")) or True)
     monkeypatch.setattr(setup, "record_service_choice",
