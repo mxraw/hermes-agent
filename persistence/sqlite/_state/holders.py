@@ -12,6 +12,7 @@ import functools
 import logging
 import os
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Set, Tuple
@@ -417,6 +418,21 @@ def _windows_restart_manager_holders(db_path: Path) -> list[tuple[int, str]]:
         end(session)
 
 
+def _openbsd_fstat_holder_pids(path: str, own_pid: int) -> list[int]:
+    """PIDs holding ``path`` open, via OpenBSD's base ``fstat`` utility."""
+    result = subprocess.run(["fstat", path], capture_output=True, text=True, timeout=5, check=False)
+    if result.returncode != 0:
+        raise OSError(f"fstat {path} failed: {(result.stderr or '').strip()}")
+    pids: list[int] = []
+    for line in result.stdout.splitlines()[1:]:
+        parts = line.split(None, 3)
+        if len(parts) >= 3 and parts[2].isdigit():
+            pid = int(parts[2])
+            if pid != own_pid and pid not in pids:
+                pids.append(pid)
+    return pids
+
+
 def foreign_state_db_holders(db_path: Path) -> list[tuple[int, str]]:
     """Return foreign holders of the DB or one of its WAL sidecars.
 
@@ -453,6 +469,23 @@ def foreign_state_db_holders(db_path: Path) -> list[tuple[int, str]]:
         watched_ids.add((stat_result.st_dev, stat_result.st_ino))
         if candidate == db_path_str:
             db_dev = stat_result.st_dev
+
+    if sys.platform.startswith("openbsd"):
+        try:
+            own_pid = os.getpid()
+            for candidate in _sqlite_family(db_path_str):
+                if not os.path.exists(candidate):
+                    continue
+                for pid in _openbsd_fstat_holder_pids(candidate, own_pid):
+                    holders.append((pid, os.path.realpath(candidate)))
+        except Exception as exc:
+            logger.warning(
+                "Could not prove state.db has no foreign holders; "
+                "deferring structural maintenance: %s",
+                exc,
+            )
+            holders.append((-1, f"open-file scan failed: {exc}"))
+        return holders
 
     if sys.platform.startswith("linux"):
         try:
