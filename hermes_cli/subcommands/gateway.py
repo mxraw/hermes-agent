@@ -55,7 +55,7 @@ def _add_compat_platform_flag(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_system_flag(parser: argparse.ArgumentParser) -> None:
-    _flag(parser, "--system", help="Target the Linux system-level gateway service")
+    _flag(parser, "--system", help="Target the system-level gateway service")
 
 
 def _add_gateway_run_parser(gateway_subparsers) -> None:
@@ -240,13 +240,13 @@ def build_gateway_parser(
 
     # gateway install
     gateway_install = gateway_subparsers.add_parser(
-        "install", help="Install gateway as a systemd/launchd background service")
+        "install", help="Install gateway as a background service")
     _flag(gateway_install, "--force",
         help="Force reinstall, and install even when the default multiplexer already serves this profile")
     _flag(gateway_install, "--system",
-        help="Install as a Linux system-level service (starts at boot)")
+        help="Install as a system-level service (starts at boot)")
     gateway_install.add_argument("--run-as-user", dest="run_as_user",
-        help="User account the Linux system service should run as")
+        help="User account the system service should run as")
     _flag(gateway_install, "--start-now", dest="start_now", default=None,
         help="Start the gateway service immediately after installing")
     gateway_install.add_argument("--no-start-now", dest="start_now", action="store_false",
