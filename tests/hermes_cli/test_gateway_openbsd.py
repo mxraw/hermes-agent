@@ -734,6 +734,35 @@ def test_service_state_probes_treat_crontab_read_errors_as_not_installed(monkeyp
     assert gw._is_service_installed() is False
 
 
+def test_service_enabled_openbsd_system_checks_the_target_home(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli.gateway_setup_service import service_enabled
+
+    seen = []
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (_USER, _HOME, "default"))
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: pytest.fail("must not check the invoking home"))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_installed",
+                        lambda home, profile: seen.append((home, profile)) or True)
+    assert service_enabled("openbsd", system=True) is True
+    assert seen == [(_HOME, "default")]
+
+
+def test_record_installed_choice_uses_system_scope_for_openbsd(monkeypatch):
+    from types import SimpleNamespace
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_setup_service as setup
+
+    calls = []
+    args = SimpleNamespace(start_on_login=True, system=True)
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: True)
+    monkeypatch.setattr(setup, "_probe_login_enabled",
+                        lambda *a, **kwargs: calls.append(kwargs.get("system")) or True)
+    monkeypatch.setattr(setup, "record_service_choice",
+                        lambda *a: calls.append(("record", a[0])))
+    setup.record_installed_choice("openbsd", args)
+    assert calls == [True, ("record", "install")]
+
+
 def test_service_enabled_tracks_the_openbsd_boot_line(monkeypatch):
     import hermes_cli.gateway as gw
     from hermes_cli.gateway_setup_service import service_enabled
