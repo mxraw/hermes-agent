@@ -5365,7 +5365,7 @@ def _cmd_stop(args):
         return
     if not stop_all and _dispatch_via_service_manager_if_s6("stop"):
         return
-    if system and is_openbsd():
+    if system and is_openbsd() and not stop_all:
         _service_call("openbsd", "stop", system)
         return
 
