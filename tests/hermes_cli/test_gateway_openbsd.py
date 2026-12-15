@@ -79,6 +79,33 @@ def test_boot_line_installed_ignores_profile_with_the_same_prefix():
     assert boot_line_installed(_HOME, "default-work", run=run)
 
 
+def test_crontab_read_and_write_preserve_non_utf8_bytes():
+    read_kwargs = {}
+    write_kwargs = {}
+    raw = "0 * * * * echo \udcff\n"
+
+    def run(argv, **kwargs):
+        if argv == ["crontab", "-l"]:
+            read_kwargs.update(kwargs)
+            stdout = raw
+        else:
+            write_kwargs.update(kwargs)
+            stdout = ""
+
+        class R:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+        result = R()
+        result.stdout = stdout
+        return result
+
+    install_boot_line([_BINARY, "gateway", "run"], _HOME, "default", run=run)
+    assert read_kwargs["errors"] == "surrogateescape"
+    assert write_kwargs["errors"] == "surrogateescape"
+    assert "\udcff" in write_kwargs["input"]
+
+
 def test_missing_crontab_is_only_that_stderr():
     assert missing_crontab(1, f"crontab: no crontab for {_USER}\n")
     assert not missing_crontab(1, f"crontab: you ({_USER}) are not allowed to use this program\n")
