@@ -222,7 +222,7 @@ def _get_service_pids(all_profiles: bool = False) -> set:
         from gateway.status import live_gateway_pid_for_home
         try:
             homes = boot_line_homes()
-        except CrontabReadError:
+        except (CrontabReadError, OSError):
             homes = set()
         if not all_profiles:
             homes = homes & {str(get_hermes_home().resolve())}
