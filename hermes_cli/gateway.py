@@ -5189,7 +5189,10 @@ def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = No
         command = system_boot_command(username, home, command)
     log_file = _prepare_openbsd_logs(username, home)
     with open(log_file, "a", encoding="utf-8") as log:
-        subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
+        child = subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
+    if getattr(child, "pid", None):
+        from hermes_cli._subprocess_compat import reap_in_background
+        reap_in_background(child)
     if announce:
         print("✓ Started gateway in the background")
 
