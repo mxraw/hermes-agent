@@ -310,6 +310,19 @@ def test_get_service_pids_includes_openbsd_crontab_services(monkeypatch):
     assert gw._get_service_pids(all_profiles=True) == {111, 222}
 
 
+def test_get_service_pids_skips_openbsd_in_a_container(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "supports_systemd_services", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr(gw, "is_windows", lambda: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "is_container", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_homes",
+                        lambda: pytest.fail("container must not read crontab"))
+    assert gw._get_service_pids() == set()
+
+
 def test_get_service_pids_ignores_unreadable_openbsd_crontab(monkeypatch):
     import hermes_cli.gateway as gw
 
