@@ -191,6 +191,20 @@ def test_crontab_read_errors_get_actionable_gateway_guidance():
     assert any("permission denied" in line for line in lines)
 
 
+def test_openbsd_scope_resolves_a_numeric_run_as_user(monkeypatch):
+    import pwd
+    import types
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "_openbsd_require_system_root", lambda action: None)
+    monkeypatch.setattr(gw, "_system_service_identity",
+                        lambda run_as_user: ("1001", "staff", "/home/alice", 1001))
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: types.SimpleNamespace(pw_name="alice"))
+    monkeypatch.setattr(gw, "_hermes_home_for_target_user", lambda home: "/home/alice/.hermes")
+    monkeypatch.setattr(gw, "_profile_arg", lambda *args, **kwargs: "")
+    assert gw._openbsd_scope(True, None) == ("alice", "/home/alice/.hermes", "default")
+
+
 def test_boot_line_homes_reads_every_marked_home():
     lines = render_cron_line([_BINARY, "gateway", "run"], _HOME, "default") + "\n" + \
         render_cron_line([_BINARY, "gateway", "run"], "/home/bob/.hermes", "default") + "\n" + \
