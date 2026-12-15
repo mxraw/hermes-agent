@@ -5153,11 +5153,11 @@ def _prepare_openbsd_logs(username: str | None, home: str) -> Path:
 def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = None,
                            announce: bool = True) -> None:
     """Background the gateway once. A live pid is left alone, as ``systemctl start`` would."""
-    from gateway.status import get_running_pid
+    from gateway.status import live_gateway_pid_for_home
     from hermes_cli.gateway_openbsd import system_boot_command
 
     username, home, _profile = _openbsd_scope(system, run_as_user)
-    if get_running_pid(Path(home) / "gateway.pid") is not None:
+    if live_gateway_pid_for_home(Path(home)) is not None:
         print("✓ Gateway already running")
         return
     command = _openbsd_gateway_command_for(home)
