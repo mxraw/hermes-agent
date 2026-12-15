@@ -131,3 +131,9 @@ def test_machine_name_normalizes_case_and_clears_cache(cleared_fact_caches, monk
 def test_openbsd_live_cpu_facts(cleared_fact_caches) -> None:
     assert facts.cpu_model()
     assert facts.ram_total_bytes() is not None and facts.ram_total_bytes() > 0
+
+
+@pytest.mark.platforms("openbsd")
+def test_openbsd_libc_lookup_is_cached() -> None:
+    facts._openbsd_libc.cache_clear()
+    assert facts._openbsd_libc() is facts._openbsd_libc()
