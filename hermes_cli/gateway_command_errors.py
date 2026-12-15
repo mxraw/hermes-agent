@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import subprocess
 
+from hermes_cli.gateway_openbsd import CrontabReadError
+
 
 class SystemctlUnavailableError(RuntimeError):
     """``systemctl`` is not installed (Alpine, minimal containers, some WSL setups)."""
@@ -44,6 +46,12 @@ def explain_service_failure(exc: BaseException) -> list[str] | None:
     when *exc* is not one this module knows how to explain (callers re-raise)."""
     if isinstance(exc, SystemctlUnavailableError):
         return list(_NO_SYSTEMCTL_LINES)
+    if isinstance(exc, CrontabReadError):
+        return [
+            "Could not read or update your OpenBSD crontab.",
+            f"Details: {exc}",
+            "Fix crontab access for this user, then retry: hermes gateway install",
+        ]
     if isinstance(exc, subprocess.CalledProcessError):
         lines = [line.format(verb=_verb_for(exc), journal=_JOURNAL_HINT) for line in _SYSTEMCTL_FAILED_LINES]
         lines.append(f"Details: {exc}")
