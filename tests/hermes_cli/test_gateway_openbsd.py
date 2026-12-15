@@ -269,7 +269,7 @@ def test_start_does_not_spawn_when_pid_is_alive(monkeypatch):
     spawned = []
     monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, _HOME, "default"))
     monkeypatch.setattr(gw.subprocess, "Popen", lambda *args, **kwargs: spawned.append(args))
-    monkeypatch.setattr("gateway.status.get_running_pid", lambda *args, **kwargs: 4242)
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda *args, **kwargs: 4242)
     gw._openbsd_start_gateway()
     assert spawned == []
 
@@ -294,7 +294,7 @@ def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path, capsys):
 
     monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, str(home), "default"))
     monkeypatch.setattr(gw, "_openbsd_gateway_command_for", lambda target: [_BINARY, "gateway", "run"])
-    monkeypatch.setattr("gateway.status.get_running_pid", lambda *args, **kwargs: None)
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda *args, **kwargs: None)
     monkeypatch.setattr(builtins, "open", tracked_open)
     monkeypatch.setattr(gw.subprocess, "Popen", fake_popen)
     gw._openbsd_start_gateway()
