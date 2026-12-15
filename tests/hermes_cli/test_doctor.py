@@ -1615,6 +1615,20 @@ class TestStagedRuntimeVenv:
         assert "Runtime venv staged" not in out
         assert "Not in virtual environment" in out
 
+    def test_openbsd_package_layout_does_not_warn_about_missing_venv(self, monkeypatch, capsys):
+        monkeypatch.setattr(doctor_platform, "_staged_venv_dir", lambda: None)
+        monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+        monkeypatch.setattr("hermes_cli.config.detect_install_method", lambda root: "unknown")
+        monkeypatch.setattr(doctor_platform, "_is_openbsd_package_layout", lambda root: True)
+        monkeypatch.setattr(doctor_platform.sys, "prefix", "/usr/local")
+        monkeypatch.setattr(doctor_platform.sys, "base_prefix", "/usr/local")
+
+        doctor_platform._check_python_environment(False)
+
+        out = capsys.readouterr().out
+        assert "OpenBSD package install" in out
+        assert "Not in virtual environment" not in out
+
 def test_run_doctor_reports_shadowed_lightpanda_engine(monkeypatch, tmp_path):
     helper = TestDoctorMemoryProviderSection()
 
