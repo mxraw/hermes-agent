@@ -283,6 +283,19 @@ def test_start_closes_the_log_after_spawning(monkeypatch, tmp_path, capsys):
     assert "Started gateway in the background" in capsys.readouterr().out
 
 
+def test_prepare_openbsd_logs_rejects_a_symlinked_log_dir(tmp_path):
+    import hermes_cli.gateway as gw
+
+    home = tmp_path / ".hermes"
+    home.mkdir()
+    real = tmp_path / "real"
+    real.mkdir()
+    (home / "logs").symlink_to(real, target_is_directory=True)
+    with pytest.raises(PermissionError, match="symlinked log directory"):
+        gw._prepare_openbsd_logs(None, str(home))
+    assert not (real / "gateway.log").exists()
+
+
 def test_system_install_owns_the_log_dir_and_file(monkeypatch, tmp_path):
     import pwd
     import types
