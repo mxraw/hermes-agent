@@ -84,9 +84,10 @@ def with_service_choice(cmd_gateway):
                 return
             record_service_choice("decline")
             backend = None if gw._service_mgmt_blocked() else gw._service_backend()
+            system = bool(getattr(args, "system", False)) if backend == "openbsd" else None
             still_on = (
                 _probe_login_enabled(
-                    gw, backend,
+                    gw, backend, system=system,
                     warning="Gateway service choice saved as declined, but could not confirm whether an existing login service is still enabled",
                 )
                 if backend is not None
@@ -112,6 +113,8 @@ def with_service_choice(cmd_gateway):
                 backend = None if gw._service_mgmt_blocked() else gw._service_backend()
                 if backend == "systemd":
                     target_system = gw._select_systemd_scope(getattr(args, "system", False))
+                elif backend == "openbsd":
+                    target_system = bool(getattr(args, "system", False))
             cmd_gateway(args)
         if decline and not is_managed():
             # Never record an opt-out the host does not honour (e.g. a task Windows kept).
@@ -202,6 +205,20 @@ def _launchd_login_enabled(gw) -> bool:
     return not ("=> disabled" in line or "=> true" in line)
 
 
+def _service_installed_for_scope(gw, backend: str | None, system: bool | None = None) -> bool:
+    if backend == "openbsd" and system is True:
+        try:
+            _username, home, profile = gw._openbsd_scope(True, None)
+        except (ValueError, RuntimeError):
+            return False
+        from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_installed
+        try:
+            return boot_line_installed(home, profile)
+        except CrontabReadError:
+            return False
+    return gw._is_service_installed()
+
+
 def service_enabled(backend: str | None, *, system: bool | None = None) -> bool:
     """Login start is actually on: an enabled systemd unit (either scope, or only the given
     ``system`` scope), a launchd plist whose label is not ``launchctl disable``d, or a Windows
@@ -217,17 +234,7 @@ def service_enabled(backend: str | None, *, system: bool | None = None) -> bool:
     if backend == "windows":
         return bool(gw._gw_windows().is_installed())
     if backend == "openbsd":
-        if system is True:
-            try:
-                _username, home, profile = gw._openbsd_scope(True, None)
-            except (ValueError, RuntimeError):
-                return False
-            from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_installed
-            try:
-                return boot_line_installed(home, profile)
-            except CrontabReadError:
-                return False
-        return gw._is_service_installed()
+        return _service_installed_for_scope(gw, backend, system)
     return False
 
 
@@ -310,10 +317,10 @@ def record_installed_choice(backend: str | None, args) -> None:
     ``--start-on-login`` only when login start is actually on (an install left disabled records nothing)."""
     from hermes_cli import gateway as gw
 
-    if backend is None or not gw._is_service_installed():
+    system = bool(getattr(args, "system", False)) if backend in ("systemd", "openbsd") else None
+    if backend is None or not _service_installed_for_scope(gw, backend, system):
         return
     if getattr(args, "start_on_login", None) is True:
-        system = bool(getattr(args, "system", False)) if backend in ("systemd", "openbsd") else None
         enabled = _probe_login_enabled(
             gw, backend, system=system,
             warning="Could not confirm start-at-login state; gateway service choice was not recorded",
