@@ -157,7 +157,7 @@ def disable_login_service(args) -> None:
         else:
             still_on = _probe_login_enabled(gw, backend, warning=probe_warning)
     elif backend == "openbsd":
-        gw._service_call(backend, "uninstall", getattr(args, "system", False))
+        gw._openbsd_disable_login_service(getattr(args, "system", False))
         still_on = _probe_login_enabled(gw, backend, warning=probe_warning)
     if still_on is True:
         gw.print_error("Could not turn off start at login; the gateway service is still enabled.")

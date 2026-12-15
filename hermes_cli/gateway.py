@@ -5065,6 +5065,16 @@ def _openbsd_scope(system: bool, run_as_user: str | None) -> tuple[str | None, s
     return username, hermes_home, (profile_arg.split()[-1] if profile_arg else "default")
 
 
+def _openbsd_disable_login_service(system: bool = False) -> None:
+    """Remove the boot line without stopping a running gateway (``uninstall --keep-running``)."""
+    from hermes_cli.gateway_openbsd import uninstall_boot_line
+
+    if system:
+        _openbsd_require_system_root("uninstall")
+    _username, home, _profile = _openbsd_scope(bool(system), None)
+    uninstall_boot_line(home, _profile)
+
+
 def _openbsd_service_call(verb: str, system: bool | None) -> None:
     """Start, stop, restart, or uninstall the crontab-backed gateway."""
     from hermes_cli.gateway_openbsd import uninstall_boot_line
@@ -5072,9 +5082,6 @@ def _openbsd_service_call(verb: str, system: bool | None) -> None:
     if system:
         _openbsd_require_system_root(verb or "start")
     _username, home, _profile = _openbsd_scope(bool(system), None)
-    if verb == "uninstall":
-        uninstall_boot_line(home, _profile)
-        return
     if verb == "start":
         _openbsd_start_gateway(system=bool(system), run_as_user=None)
         return
@@ -5083,6 +5090,11 @@ def _openbsd_service_call(verb: str, system: bool | None) -> None:
         from hermes_constants import set_hermes_home_override
         token = set_hermes_home_override(home)
     try:
+        if verb == "uninstall":
+            uninstall_boot_line(home, _profile)
+            if stop_profile_gateway():
+                print("✓ Stopped gateway for this profile")
+            return
         if verb == "stop":
             if stop_profile_gateway():
                 print("✓ Stopped gateway for this profile")
