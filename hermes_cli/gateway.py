@@ -5120,6 +5120,8 @@ def _prepare_openbsd_logs(username: str | None, home: str) -> Path:
     """Ensure the log directory and file belong to the user the gateway runs as."""
     log_dir = Path(home) / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
+    if log_dir.is_symlink():
+        raise PermissionError(f"Refusing to use symlinked log directory: {log_dir}")
     log_file = log_dir / "gateway.log"
     owner = None
     if username and os.geteuid() == 0:
@@ -5130,7 +5132,8 @@ def _prepare_openbsd_logs(username: str | None, home: str) -> Path:
             pass
         else:
             owner = (account.pw_uid, account.pw_gid)
-            if not log_dir.is_symlink() and (log_dir.stat().st_uid, log_dir.stat().st_gid) != owner:
+            st = log_dir.stat()
+            if (st.st_uid, st.st_gid) != owner:
                 os.chown(log_dir, *owner, follow_symlinks=False)
     flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(log_file, flags, 0o644)
