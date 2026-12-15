@@ -85,7 +85,7 @@ def _read_crontab(run: Callable, timeout: float | None = None) -> str:
 
 
 def _write_crontab(text: str, run: Callable) -> None:
-    result = run(["crontab", "-"], input=text, text=True)
+    result = run(["crontab", "-"], input=text, text=True, capture_output=True)
     if getattr(result, "returncode", 0) != 0:
         stderr = getattr(result, "stderr", "") or ""
         raise CrontabReadError(stderr.strip() or "crontab write failed")
