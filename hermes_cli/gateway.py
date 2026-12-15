@@ -5552,6 +5552,12 @@ def _status_host_kind() -> str:
     return "openbsd" if is_openbsd() else "other"
 
 
+def _status_stopped_hints(host_kind: str, service_installed: bool) -> tuple[str, ...]:
+    if host_kind == "openbsd" and service_installed:
+        return ("  hermes gateway start    # Start in the background",)
+    return _STATUS_STOPPED_HINTS[host_kind]
+
+
 def _cmd_status(args):
     from hermes_cli.gateway_profile_lifecycle import print_parked_status
     from hermes_cli.gateway_status_notes import print_standalone_by_config, report_incompatible_owner
@@ -5619,7 +5625,7 @@ def _cmd_status(args):
             print()
             print("To start:")
             print("  hermes gateway run      # Run in foreground")
-            _print_lines(*_STATUS_STOPPED_HINTS[_status_host_kind()])
+            _print_lines(*_status_stopped_hints(_status_host_kind(), snapshot.service_installed))
 
     # These load every profile's config through this account's config backend: not in another account's home.
     if user := gateway_service_owner.adopted_foreign_service_account():
