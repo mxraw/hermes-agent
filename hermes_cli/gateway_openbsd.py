@@ -119,9 +119,11 @@ def install_boot_line(command: list[str], hermes_home: str, profile: str, run: C
         _write_crontab(merged, run)
 
 
-def uninstall_boot_line(hermes_home: str, profile: str, run: Callable = subprocess.run) -> None:
+def uninstall_boot_line(hermes_home: str, profile: str, run: Callable = subprocess.run) -> bool:
     """Remove this profile's line. Does not write on a bad read or when it is absent."""
     existing = _read_crontab(run)
     updated = remove_marked_lines(existing, cron_marker(hermes_home, profile))
-    if updated != existing:
-        _write_crontab(updated, run)
+    if updated == existing:
+        return False
+    _write_crontab(updated, run)
+    return True

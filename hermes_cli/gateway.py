@@ -5091,8 +5091,8 @@ def _openbsd_service_call(verb: str, system: bool | None) -> None:
         token = set_hermes_home_override(home)
     try:
         if verb == "uninstall":
-            uninstall_boot_line(home, _profile)
-            print("✓ Removed crontab boot entry")
+            if uninstall_boot_line(home, _profile):
+                print("✓ Removed crontab boot entry")
             if stop_profile_gateway():
                 print("✓ Stopped gateway for this profile")
             return
@@ -5190,8 +5190,8 @@ def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None,
         install_boot_line(command, home, profile)
         print("✓ Installed crontab boot entry")
     elif boot_line_installed(home, profile):
-        uninstall_boot_line(home, profile)
-        print("✓ Removed crontab boot entry")
+        if uninstall_boot_line(home, profile):
+            print("✓ Removed crontab boot entry")
     if start_now:
         _openbsd_start_gateway(system=system, run_as_user=run_as_user)
 
