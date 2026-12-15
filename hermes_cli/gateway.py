@@ -5605,6 +5605,10 @@ def _status_stopped_hints(host_kind: str, service_installed: bool) -> tuple[str,
     return _STATUS_STOPPED_HINTS[host_kind]
 
 
+def _openbsd_boot_entry_scope(service_scope: str | None) -> str:
+    return "system" if service_scope == "system" else "per-user"
+
+
 def _cmd_status(args):
     from hermes_cli.gateway_profile_lifecycle import print_parked_status
     from hermes_cli.gateway_status_notes import print_standalone_by_config, report_incompatible_owner
@@ -5650,7 +5654,8 @@ def _cmd_status(args):
             print(f"✓ Gateway is running (PID: {', '.join(map(str, pids))})")
             openbsd_crontab = is_openbsd() and snapshot.service_installed
             if openbsd_crontab:
-                print("  (OpenBSD per-user crontab boot entry installed)")
+                scope = _openbsd_boot_entry_scope(snapshot.service_scope)
+                print(f"  (OpenBSD {scope} crontab boot entry installed)")
             else:
                 print("  (Running manually, not as a system service)")
             _print_runtime_health()
