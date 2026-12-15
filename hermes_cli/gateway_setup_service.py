@@ -234,7 +234,8 @@ def ensure_gateway_service(context: str = "setup", *, interactive: bool = False,
         gw.print_info("Run hermes gateway run as the container main process; use a Docker restart policy for persistence.")
         return False
     supports_systemd = gw.supports_systemd_services()
-    if not (supports_systemd or gw.is_macos() or gw.is_windows() or gw.is_openbsd()):
+    backend = gw._service_backend()
+    if backend is None:
         gw.print_info("No supported service manager found. Run: hermes gateway run")
         return False
     try:
@@ -252,28 +253,28 @@ def ensure_gateway_service(context: str = "setup", *, interactive: bool = False,
             if supports_systemd and gw.has_conflicting_systemd_units():
                 gw.print_systemd_scope_conflict_warning()
                 return False
-            if supports_systemd:
+            if backend == "systemd":
                 gw.systemd_install(force=False, non_interactive=True)
-            elif gw.is_macos():
+            elif backend == "launchd":
                 gw.launchd_install(force=False)
-            elif gw.is_openbsd():
-                gw._install_openbsd_from_cli(system=False, start_now=False)
-            else:
+            elif backend == "windows":
                 # Setup's default-ON offer never springs a UAC prompt: non-admin falls back to Startup.
                 gw._gw_windows().install(force=False, start_now=True, start_on_login=True, offer_elevation=False)
+            else:
+                gw._install_openbsd_from_cli(system=False, start_now=False)
             # Installers can refuse without raising (e.g. temporary-home guard).
             if not gw._is_service_installed():
                 gw.print_warning("Gateway service install did not complete. Retry: hermes gateway install")
                 return False
             record_service_choice("install", config)
-        if supports_systemd:
+        if backend == "systemd":
             gw.systemd_start()
-        elif gw.is_macos():
+        elif backend == "launchd":
             gw.launchd_start()
-        elif gw.is_openbsd():
-            gw._service_call("openbsd", "start", False)
-        else:
+        elif backend == "windows":
             gw._gw_windows().start()
+        else:
+            gw._service_call("openbsd", "start", False)
         gw.print_success("Hermes is running in the background (routines and phone connections).")
         return True
     except gw.UserSystemdUnavailableError as exc:

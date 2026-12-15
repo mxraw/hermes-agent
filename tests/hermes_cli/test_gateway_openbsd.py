@@ -526,6 +526,56 @@ def test_cmd_stop_system_routes_to_the_openbsd_backend(monkeypatch):
     assert calls == [("openbsd", "stop", True)]
 
 
+def test_service_backend_prefers_windows_and_skips_openbsd_in_containers(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gw, "supports_systemd_services", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr(gw, "is_windows", lambda: True)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "is_container", lambda: False)
+    assert gw._service_backend() == "windows"
+
+    monkeypatch.setattr(gw, "is_windows", lambda: False)
+    assert gw._service_backend() == "openbsd"
+    monkeypatch.setattr(gw, "is_container", lambda: True)
+    assert gw._service_backend() is None
+
+
+def test_ensure_gateway_service_prefers_windows_over_openbsd(monkeypatch):
+    from hermes_cli.gateway_setup_service import ensure_gateway_service
+    import hermes_cli.gateway as gw
+
+    calls = []
+    installed = iter([False, True])
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr(gw, "supports_systemd_services", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr(gw, "is_windows", lambda: True)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "is_container", lambda: False)
+    monkeypatch.setattr(gw, "_is_service_running", lambda: False)
+    monkeypatch.setattr(gw, "_served_profile_needs_no_service", lambda: False)
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: next(installed))
+    monkeypatch.setattr("hermes_cli.gateway_setup_service.record_service_choice",
+                        lambda *args, **kwargs: calls.append(("record", args[0])))
+    monkeypatch.setattr(gw, "_install_openbsd_from_cli",
+                        lambda **kwargs: pytest.fail("Windows host must not install OpenBSD crontab"))
+
+    class Win:
+        def install(self, **kwargs):
+            calls.append(("install", kwargs))
+
+        def start(self):
+            calls.append(("start", None))
+
+    monkeypatch.setattr(gw, "_gw_windows", lambda: Win())
+    assert ensure_gateway_service(install=True) is True
+    assert calls[0] == ("install", {"force": False, "start_now": True, "start_on_login": True,
+                                    "offer_elevation": False})
+    assert calls[-1] == ("start", None)
+
+
 def test_ensure_gateway_service_installs_on_openbsd(monkeypatch):
     import hermes_cli.gateway as gw
     from hermes_cli.gateway_setup_service import ensure_gateway_service
