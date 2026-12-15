@@ -5079,6 +5079,9 @@ def _openbsd_scope(system: bool, run_as_user: str | None) -> tuple[str | None, s
         return None, home, _openbsd_profile()
     _openbsd_require_system_root("install")
     username, _group, home_dir, _uid = _system_service_identity(run_as_user)
+    if username.isdigit():
+        import pwd
+        username = pwd.getpwuid(int(username)).pw_name
     hermes_home = _hermes_home_for_target_user(home_dir)
     profile_arg = _profile_arg(hermes_home, default_root=str(Path(home_dir) / ".hermes"))
     return username, hermes_home, (profile_arg.split()[-1] if profile_arg else "default")
