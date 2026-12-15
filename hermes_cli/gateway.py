@@ -144,7 +144,8 @@ def _get_service_pids(all_profiles: bool = False) -> set:
     pids: set = set()
 
     # --- systemd (Linux): user and system scopes ---
-    if supports_systemd_services():
+    systemd_services = supports_systemd_services()
+    if systemd_services:
         pattern = "hermes-gateway*" if all_profiles else get_service_name()
         for scope_args in [["systemctl", "--user"], ["systemctl"]]:
             try:
@@ -214,6 +215,21 @@ def _get_service_pids(all_profiles: bool = False) -> set:
                                 pass
             except (FileNotFoundError, subprocess.TimeoutExpired):
                 pass
+
+    # --- OpenBSD: per-user crontab boot entries ---
+    if is_openbsd() and not (systemd_services or is_macos() or is_windows()):
+        from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_homes
+        from gateway.status import live_gateway_pid_for_home
+        try:
+            homes = boot_line_homes()
+        except CrontabReadError:
+            homes = set()
+        if not all_profiles:
+            homes = homes & {str(get_hermes_home().resolve())}
+        for home in homes:
+            pid = live_gateway_pid_for_home(Path(home))
+            if pid is not None and pid > 0:
+                pids.add(pid)
 
     return pids
 
