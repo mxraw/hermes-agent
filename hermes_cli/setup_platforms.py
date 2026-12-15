@@ -275,6 +275,10 @@ def _restart_running_gateway(any_messaging: bool, supports_systemd: bool) -> Non
         elif _platform.system() == "Windows":
             from hermes_cli import gateway_windows
             gateway_windows.restart()
+        elif _platform.system() == "OpenBSD":
+            from hermes_cli import gateway
+            if gateway._service_backend() == "openbsd":
+                gateway._openbsd_service_call("restart", False)
     except UserSystemdUnavailableError as e:
         print_error("  Restart failed — user systemd not reachable:")
         for line in str(e).splitlines():
