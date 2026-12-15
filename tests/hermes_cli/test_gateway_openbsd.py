@@ -14,6 +14,7 @@ from hermes_cli.gateway_openbsd import (
     remove_marked_lines,
     render_cron_line,
     system_boot_command,
+    uninstall_boot_line,
 )
 
 # Same synthetic target user as tests/hermes_cli/test_gateway_service.py.
@@ -110,6 +111,39 @@ def test_write_failure_raises():
 
     with pytest.raises(CrontabReadError):
         install_boot_line([_BINARY, "gateway", "run"], _HOME, "default", run=run)
+
+
+def test_install_of_existing_line_does_not_write():
+    line = render_cron_line([_BINARY, "gateway", "run"], _HOME, "default")
+    calls = []
+
+    def run(argv, **kwargs):
+        calls.append(argv)
+
+        class R:
+            returncode = 0
+            stdout = line + "\n"
+            stderr = ""
+        return R()
+
+    install_boot_line([_BINARY, "gateway", "run"], _HOME, "default", run=run)
+    assert calls == [["crontab", "-l"]]
+
+
+def test_uninstall_of_absent_line_does_not_write():
+    calls = []
+
+    def run(argv, **kwargs):
+        calls.append(argv)
+
+        class R:
+            returncode = 0
+            stdout = "0 * * * * echo keep\n"
+            stderr = ""
+        return R()
+
+    uninstall_boot_line(_HOME, "default", run=run)
+    assert calls == [["crontab", "-l"]]
 
 
 def test_boot_line_installed_matches_only_its_profile():

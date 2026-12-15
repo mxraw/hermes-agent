@@ -98,10 +98,14 @@ def install_boot_line(command: list[str], hermes_home: str, profile: str, run: C
     """Insert or replace this profile's ``@reboot`` line. Does not write on a bad read."""
     existing = _read_crontab(run)
     marker = cron_marker(hermes_home, profile)
-    _write_crontab(merge_crontab(existing, render_cron_line(command, hermes_home, profile), marker), run)
+    merged = merge_crontab(existing, render_cron_line(command, hermes_home, profile), marker)
+    if merged != existing:
+        _write_crontab(merged, run)
 
 
 def uninstall_boot_line(hermes_home: str, profile: str, run: Callable = subprocess.run) -> None:
-    """Remove this profile's line. Does not write on a bad read."""
+    """Remove this profile's line. Does not write on a bad read or when it is absent."""
     existing = _read_crontab(run)
-    _write_crontab(remove_marked_lines(existing, cron_marker(hermes_home, profile)), run)
+    updated = remove_marked_lines(existing, cron_marker(hermes_home, profile))
+    if updated != existing:
+        _write_crontab(updated, run)
