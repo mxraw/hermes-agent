@@ -627,6 +627,31 @@ def test_wizard_install_service_handles_openbsd(monkeypatch):
     ]
 
 
+def test_cmd_stop_system_all_keeps_the_all_path_on_openbsd(monkeypatch, capsys):
+    import argparse
+    import contextlib
+    import hermes_cli.gateway as gw
+
+    args = argparse.Namespace(system=True, all=True)
+    calls = []
+    monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *args: None)
+    monkeypatch.setattr("hermes_cli.gateway_profile_lifecycle.profile_lifecycle", lambda *args: False)
+    monkeypatch.setattr("hermes_cli.gateway_lifecycle_guards.refuse_while_sessions_live", lambda *args: None)
+    monkeypatch.setattr(gw, "_dispatch_all_via_service_manager_if_s6", lambda *args: False)
+    monkeypatch.setattr(gw, "_dispatch_via_service_manager_if_s6", lambda *args: False)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "_service_call", lambda *args: pytest.fail("must not stop one profile for --all"))
+    monkeypatch.setattr("hermes_cli.gateway_profile_lifecycle.host_scope_for_all_verb",
+                        lambda owner: contextlib.nullcontext())
+    monkeypatch.setattr(gw, "_host_multiplexer_for_all_verb", lambda: None)
+    monkeypatch.setattr(gw, "_stop_installed_service", lambda system: False)
+    monkeypatch.setattr(gw, "kill_gateway_processes",
+                        lambda **kwargs: calls.append(kwargs) or 2)
+    gw._cmd_stop(args)
+    assert calls == [{"all_profiles": True}]
+    assert "Stopped 2 gateway process(es) across all profiles" in capsys.readouterr().out
+
+
 def test_status_host_kind_is_openbsd(monkeypatch):
     import hermes_cli.gateway as gw
 
