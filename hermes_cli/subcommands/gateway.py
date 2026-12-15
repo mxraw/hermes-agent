@@ -86,13 +86,13 @@ def _add_gateway_run_parser(gateway_subparsers) -> None:
     gateway_run.add_argument(
         "--replace",
         action="store_true",
-        help="Replace any existing gateway instance (useful for systemd)",
+        help="Replace any existing gateway instance (useful with a service manager)",
     )
     gateway_run.add_argument(
         "--force",
         action="store_true",
         help=(
-            "Start a foreground gateway even when a systemd/launchd/s6 service "
+            "Start a foreground gateway even when a background service "
             "already supervises this profile. Without --force, the command "
             "refuses because a second dispatcher escapes the service and can "
             "corrupt shared gateway state."
@@ -197,7 +197,7 @@ def build_gateway_parser(
     gateway_tickets.set_defaults(func=cmd_gateway_tickets)
 
     gateway_start = gateway_subparsers.add_parser(
-        "start", help="Start the installed systemd/launchd background service")
+        "start", help="Start the installed background service")
     _add_system_flag(gateway_start)
     _flag(gateway_start, "--all",
         help="Kill ALL stale gateway processes across all profiles before starting")
