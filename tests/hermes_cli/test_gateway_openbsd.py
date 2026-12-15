@@ -344,6 +344,36 @@ def test_restart_all_as_host_starts_the_openbsd_gateway(monkeypatch):
     assert calls == [{"system": False}]
 
 
+def test_openbsd_uninstall_removes_the_boot_line_and_stops_the_gateway(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    calls = []
+    monkeypatch.setattr(gw, "_openbsd_scope", lambda system, run_as_user: (None, _HOME, "default"))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.uninstall_boot_line",
+                        lambda *args: calls.append(("uninstall", args)))
+    monkeypatch.setattr(gw, "stop_profile_gateway", lambda: calls.append(("stop", None)) or True)
+    gw._openbsd_service_call("uninstall", False)
+    assert calls == [("uninstall", (_HOME, "default")), ("stop", None)]
+
+
+def test_disable_login_service_on_openbsd_keeps_the_gateway_running(monkeypatch):
+    import argparse
+    import hermes_cli.gateway as gw
+    from hermes_cli.gateway_setup_service import disable_login_service
+
+    args = argparse.Namespace(system=False)
+    calls = []
+    monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *args: None)
+    monkeypatch.setattr(gw, "_service_mgmt_blocked", lambda: False)
+    monkeypatch.setattr(gw, "_service_backend", lambda: "openbsd")
+    monkeypatch.setattr(gw, "_openbsd_disable_login_service",
+                        lambda system: calls.append(("uninstall", system)))
+    monkeypatch.setattr("hermes_cli.gateway_setup_service._probe_login_enabled",
+                        lambda *args, **kwargs: calls.append(("probe", None)) or False)
+    disable_login_service(args)
+    assert calls == [("uninstall", False), ("probe", None)]
+
+
 def test_system_restart_stops_the_target_home_gateway(monkeypatch):
     import hermes_constants
     import hermes_cli.gateway as gw
