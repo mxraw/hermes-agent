@@ -852,6 +852,19 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     assert len(issues) == 2
 
 
+def test_status_gateway_fallback_names_openbsd_crontab(monkeypatch, capsys):
+    from hermes_cli import gateway as gw
+    from hermes_cli import status
+
+    monkeypatch.setattr(status.sys, "platform", "openbsd8")
+    monkeypatch.setattr(gw, "get_gateway_runtime_snapshot",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("boom")))
+    status._render_gateway(None)
+    out = capsys.readouterr().out
+    assert "OpenBSD crontab" in out
+    assert "not supported on this platform" not in out
+
+
 def test_setup_restart_running_gateway_restarts_openbsd(monkeypatch):
     from hermes_cli import gateway as gw
     from hermes_cli import setup_platforms

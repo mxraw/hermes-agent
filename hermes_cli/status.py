@@ -120,7 +120,7 @@ _TERMINAL_ENV_ROWS = {
 
 # Gateway manager label when the runtime snapshot is unavailable, keyed by platform.
 _GATEWAY_FALLBACK = {"termux": ("unknown", "Termux / manual process"), "linux": ("unknown", "systemd/manual"),
-                     "darwin": ("unknown", "launchd")}
+                     "darwin": ("unknown", "launchd"), "openbsd": ("unknown", "OpenBSD crontab")}
 
 
 def _banner(lines, *styles) -> None:
@@ -250,6 +250,8 @@ def _render_gateway(ctx):
         _render_web_row(ctx)
     except Exception:
         platform = "linux" if sys.platform.startswith("linux") else sys.platform
+        if sys.platform.startswith("openbsd"):
+            platform = "openbsd"
         status_text, manager = _GATEWAY_FALLBACK.get(platform, ("N/A", "(not supported on this platform)"))
         _kv("Status:", color(status_text, Colors.DIM))
         _kv("Manager:", manager)
