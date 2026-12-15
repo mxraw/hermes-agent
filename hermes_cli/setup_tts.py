@@ -31,6 +31,14 @@ _ESPEAK_INSTALL = {
     "win32": ("Install with: choco install espeak-ng", ["choco", "install", "espeak-ng", "-y"]),
     "linux": ("Install with: sudo apt install espeak-ng", ["sudo", "apt", "install", "-y", "espeak-ng"]),
 }
+_ESPEAK_INSTALL_OPENBSD = ("Install with: doas pkg_add espeak", ["doas", "pkg_add", "espeak"])
+
+
+def _espeak_install_for_platform(platform: str | None = None) -> tuple[str, list[str]]:
+    platform = sys.platform if platform is None else platform
+    if platform.startswith("openbsd"):
+        return _ESPEAK_INSTALL_OPENBSD
+    return _ESPEAK_INSTALL.get(platform, _ESPEAK_INSTALL["linux"])
 
 
 def _install_neutts_deps() -> bool:
@@ -41,7 +49,7 @@ def _install_neutts_deps() -> bool:
         _setup.print_error("NeuTTS is not supported by this Python/platform.")
         return False
     if not (shutil.which("espeak-ng") or shutil.which("espeak")):
-        hint, install_cmd = _ESPEAK_INSTALL.get(sys.platform, _ESPEAK_INSTALL["linux"])
+        hint, install_cmd = _espeak_install_for_platform()
         print()
         _setup.print_warning("NeuTTS requires espeak-ng for phonemization.")
         _setup.print_info(hint)
