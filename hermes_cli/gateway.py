@@ -1921,6 +1921,10 @@ def is_linux() -> bool:
     return sys.platform.startswith("linux")
 
 
+def is_openbsd() -> bool:
+    return sys.platform.startswith("openbsd")
+
+
 from hermes_constants import is_container, is_termux, is_wsl
 
 
@@ -4593,6 +4597,9 @@ def _systemd_unit_installed() -> bool:
 
 
 def _is_service_installed() -> bool:
+    if is_openbsd():
+        from hermes_cli.gateway_openbsd import boot_line_installed
+        return boot_line_installed(str(get_hermes_home().resolve()), _openbsd_profile())
     return _installed_service_kind() is not None
 
 
@@ -4616,14 +4623,17 @@ def _print_indented(text: str, emit=print) -> None:
 
 
 def _service_backend(*, windows: bool = True) -> str | None:
-    """Host service manager: ``"systemd"`` / ``"launchd"`` / ``"windows"`` / None, in the canonical
-    predicate order every subcommand routes on. ``windows=False`` never probes ``is_windows()``."""
+    """Host service manager: ``"systemd"`` / ``"launchd"`` / ``"windows"`` / ``"openbsd"`` / None,
+    in the canonical predicate order every subcommand routes on. ``windows=False`` never probes
+    ``is_windows()``."""
     if supports_systemd_services():
         return "systemd"
     if is_macos():
         return "launchd"
     if windows and is_windows():
         return "windows"
+    if is_openbsd():
+        return "openbsd"
     return None
 
 
@@ -4635,6 +4645,8 @@ def _service_call(backend: str, verb: str, system: bool | None = False) -> None:
         return getattr(_gw_windows(), verb)()
     if backend == "launchd":
         return globals()[f"launchd_{verb}"]()
+    if backend == "openbsd":
+        return _openbsd_service_call(verb, system)
     fn = globals()[f"systemd_{verb}"]
     return fn() if system is None else fn(system=system)
 
@@ -4995,6 +5007,93 @@ def _install_systemd_from_cli(args, *, force: bool, system: bool, run_as_user) -
         systemd_start(system=system)
 
 
+def _openbsd_profile() -> str:
+    arg = _profile_arg()
+    return arg.split()[-1] if arg else "default"
+
+
+def _openbsd_require_system_root(action: str) -> None:
+    """Same rule as Linux: ``--system`` is a root-installed boot service, not a root gateway."""
+    if os.geteuid() != 0:  # windows-footgun: ok — OpenBSD system scope, same gate as systemd
+        raise SystemScopeRequiresRootError(f"System gateway {action} requires root. Re-run with sudo.", action)
+
+
+def _openbsd_scope(system: bool, run_as_user: str | None) -> tuple[str | None, str, str]:
+    """``(username or None, hermes home, profile)``. System scope uses the Linux target-user remap."""
+    from hermes_cli.config import get_hermes_home
+
+    if not system:
+        home = str(get_hermes_home().resolve())
+        return None, home, _openbsd_profile()
+    _openbsd_require_system_root("install")
+    username, _group, home_dir, _uid = _system_service_identity(run_as_user)
+    hermes_home = _hermes_home_for_target_user(home_dir)
+    profile_arg = _profile_arg(hermes_home, default_root=str(Path(home_dir) / ".hermes"))
+    return username, hermes_home, (profile_arg.split()[-1] if profile_arg else "default")
+
+
+def _openbsd_service_call(verb: str, system: bool | None) -> None:
+    """Start or uninstall the crontab line. Any other verb is not a supervisor."""
+    from hermes_cli.gateway_openbsd import uninstall_boot_line
+
+    if system:
+        _openbsd_require_system_root(verb or "start")
+    _username, home, profile = _openbsd_scope(bool(system), None)
+    if verb == "uninstall":
+        uninstall_boot_line(home, profile)
+        return
+    if verb == "start":
+        _openbsd_start_gateway(system=bool(system), run_as_user=None)
+        return
+    raise RuntimeError(f"OpenBSD gateway has no {verb} supervisor")
+
+
+def _openbsd_start_gateway(*, system: bool = False, run_as_user: str | None = None) -> None:
+    """Background the gateway once. A live pid is left alone, as ``systemctl start`` would."""
+    from gateway.status import get_running_pid
+    from hermes_cli.gateway_openbsd import system_boot_command
+
+    username, home, _profile = _openbsd_scope(system, run_as_user)
+    if get_running_pid(Path(home) / "gateway.pid") is not None:
+        print("✓ Gateway already running")
+        return
+    command = _openbsd_gateway_command_for(home)
+    if username:
+        command = system_boot_command(username, home, command)
+    log_dir = Path(home) / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log = open(log_dir / "gateway.log", "a", encoding="utf-8")
+    subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
+
+
+def _openbsd_gateway_command_for(hermes_home: str) -> list[str]:
+    from hermes_cli._launchers import runtime_command
+
+    return runtime_command(
+        PROJECT_ROOT, [*shlex.split(_profile_arg(hermes_home)), "gateway", "run"],
+        home=hermes_home, python=sys.executable,
+    )
+
+
+def _openbsd_gateway_command() -> list[str]:
+    from hermes_cli.config import get_hermes_home
+
+    return _openbsd_gateway_command_for(str(get_hermes_home().resolve()))
+
+
+def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None, start_now: bool = False) -> None:
+    from hermes_cli.gateway_openbsd import install_boot_line, system_boot_command
+
+    username, home, profile = _openbsd_scope(system, run_as_user)
+    Path(home, "logs").mkdir(parents=True, exist_ok=True)
+    command = _openbsd_gateway_command_for(home)
+    if username:
+        command = system_boot_command(username, home, command)
+    install_boot_line(command, home, profile)
+    if start_now:
+        _openbsd_start_gateway(system=system, run_as_user=run_as_user)
+
+
 def _cmd_install(args):
     if is_managed():
         managed_error("install gateway service")
@@ -5022,6 +5121,13 @@ def _cmd_install(args):
         _gw_windows().install(force=force, start_now=getattr(args, 'start_now', None),
                               start_on_login=getattr(args, 'start_on_login', None),
                               elevated_handoff=getattr(args, 'elevated_handoff', False))
+    elif backend == "openbsd":
+        start_now = getattr(args, "start_now", None)
+        if start_now is None:
+            non_interactive = not (hasattr(sys.stdin, "isatty") and sys.stdin.isatty())
+            start_now = True if non_interactive else prompt_yes_no(
+                "Start the gateway now after installing the service?", True)
+        _install_openbsd_from_cli(system=system, run_as_user=run_as_user, start_now=start_now)
     else:
         _handle_no_backend("install", wsl=True, s6=True)
     from hermes_cli.gateway_setup_service import record_installed_choice
