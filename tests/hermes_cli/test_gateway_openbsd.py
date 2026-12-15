@@ -45,6 +45,30 @@ def test_remove_marked_line_keeps_unrelated():
     assert remove_marked_lines(existing, marker).strip() == "0 * * * * echo keep"
 
 
+def test_marker_does_not_match_a_profile_with_the_same_prefix():
+    default = cron_marker(_HOME, "default")
+    work = cron_marker(_HOME, "default-work")
+    existing = f"@reboot cmd {work}\n"
+    assert remove_marked_lines(existing, default).strip() == f"@reboot cmd {work}"
+    merged = merge_crontab(existing, "@reboot new " + default, default)
+    assert f"@reboot cmd {work}" in merged
+    assert merged.count("@reboot") == 2
+
+
+def test_boot_line_installed_ignores_profile_with_the_same_prefix():
+    work = cron_marker(_HOME, "default-work")
+
+    def run(argv, **kwargs):
+        class R:
+            returncode = 0
+            stdout = f"@reboot cmd {work}\n"
+            stderr = ""
+        return R()
+
+    assert not boot_line_installed(_HOME, "default", run=run)
+    assert boot_line_installed(_HOME, "default-work", run=run)
+
+
 def test_missing_crontab_is_only_that_stderr():
     assert missing_crontab(1, f"crontab: no crontab for {_USER}\n")
     assert not missing_crontab(1, f"crontab: you ({_USER}) are not allowed to use this program\n")
