@@ -1660,6 +1660,45 @@ def test_openbsd_rc_d_service_helpers(tmp_path):
     assert gateway_openbsd.rc_d_service_running(run=run) is True
     assert calls == [["rcctl", "get", "hermes_gateway", "status"],
                      ["rcctl", "check", "hermes_gateway"]]
+    assert gateway_openbsd.rcctl_service_command("start", root=True) == [
+        "rcctl", "start", "hermes_gateway"]
+    assert gateway_openbsd.rcctl_service_command("stop") == [
+        "doas", "rcctl", "stop", "hermes_gateway"]
+
+
+def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    calls = []
+
+    class Result:
+        returncode = 0
+
+    def run(args, **kwargs):
+        calls.append(args)
+        return Result()
+
+    monkeypatch.setattr(gw.subprocess, "run", run)
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    gw._openbsd_service_call("restart", False)
+    assert calls == [["rcctl", "restart", "hermes_gateway"]]
+
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 1000)
+    gw._openbsd_service_call("stop", False)
+    assert calls[-1] == ["doas", "rcctl", "stop", "hermes_gateway"]
+
+
+def test_openbsd_install_skips_crontab_when_rc_d_installed(monkeypatch, capsys):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gw, "_openbsd_scope",
+                        lambda *args, **kwargs: pytest.fail("must not write a crontab boot line"))
+    gw._install_openbsd_from_cli(system=False, start_now=False)
+    assert "OpenBSD rc.d service already installed" in capsys.readouterr().out
 
 
 def test_openbsd_rc_d_service_recognized_by_status_doctor_and_setup(monkeypatch, capsys):
