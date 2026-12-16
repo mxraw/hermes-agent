@@ -45,8 +45,8 @@ def daemon_env(env: dict, identity: tuple[str, ...]) -> dict:
 def socket_dir_budget(platform: str) -> Optional[int]:
     """The runtime-dir byte budget on ``platform`` (a ``sys.platform`` value) where the harness binds
     AF_UNIX sockets, else None."""
-    if platform == "darwin":
-        return _MACOS_SOCKET_DIR_BUDGET
+    if platform == "darwin" or platform.startswith(("openbsd", "freebsd", "netbsd", "dragonfly")):
+        return _MACOS_SOCKET_DIR_BUDGET  # 104-byte BSD sun_path (103 + NUL)
     if platform.startswith("linux"):
         return _LINUX_SOCKET_DIR_BUDGET
     return None  # Windows: the harness serves over loopback TCP (port files), no sun_path
