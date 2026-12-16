@@ -1581,6 +1581,18 @@ def test_openbsd_package_update_admission_refuses_with_pkg_add(monkeypatch, tmp_
     assert "doas pkg_add -u hermes" in refusal.message
 
 
+def test_openbsd_package_install_method_and_update_command(monkeypatch, tmp_path):
+    from hermes_cli import config
+
+    root = tmp_path / "site-packages"
+    (root / "hermes_cli").mkdir(parents=True)
+    monkeypatch.setattr(config.sys, "platform", "openbsd8")
+    monkeypatch.setattr(config, "get_hermes_home", lambda: tmp_path / "home")
+    monkeypatch.setattr(config, "get_managed_system", lambda: None)
+    assert config.detect_install_method(root) == "openbsd"
+    assert config.recommended_update_command_for_method("openbsd") == "doas pkg_add -u hermes"
+
+
 def test_openbsd_source_checkout_without_git_is_not_package_managed(monkeypatch, tmp_path):
     from hermes_cli import update_contract
 
