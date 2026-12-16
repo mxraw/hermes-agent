@@ -4874,12 +4874,17 @@ def _block_until_terminated() -> None:
 
 
 def _installed_service_kind_for(windows) -> str | None:
-    """``"systemd"`` / ``"launchd"`` when the unit/plist exists, else ``"windows"`` iff ``windows()``
-    (a thunk so it runs last, like every caller's original ladder), else None."""
+    """``"systemd"`` / ``"launchd"`` / ``"openbsd"`` when the unit/plist/rc.d script exists,
+    else ``"windows"`` iff ``windows()`` (a thunk so it runs last, like every caller's
+    original ladder), else None."""
     if _systemd_unit_installed():
         return "systemd"
     if is_macos() and get_launchd_plist_path().exists():
         return "launchd"
+    if is_openbsd() and not is_container():
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        if rc_d_service_installed():
+            return "openbsd"
     return "windows" if windows() else None
 
 
@@ -4893,7 +4898,7 @@ def _stop_installed_service(system: bool) -> bool:
     if (kind := _installed_service_kind()) is None:
         return False
     # SystemScopeRequiresRootError is a RuntimeError and must propagate from systemd_stop.
-    stop_errors = (subprocess.CalledProcessError, RuntimeError) if kind == "windows" else (subprocess.CalledProcessError,)
+    stop_errors = (subprocess.CalledProcessError, RuntimeError) if kind in ("windows", "openbsd") else (subprocess.CalledProcessError,)
     try:
         _service_call(kind, "stop", system)
         return True
@@ -5114,8 +5119,12 @@ def _openbsd_scope(system: bool, run_as_user: str | None) -> tuple[str | None, s
 
 def _openbsd_disable_login_service(system: bool = False) -> None:
     """Remove the boot line without stopping a running gateway (``uninstall --keep-running``)."""
-    from hermes_cli.gateway_openbsd import uninstall_boot_line
+    from hermes_cli.gateway_openbsd import rc_d_service_installed, uninstall_boot_line
 
+    if rc_d_service_installed():
+        print("The hermes_gateway rc.d service is provided by the OpenBSD package. "
+              "Run: doas rcctl disable hermes_gateway")
+        return
     if system:
         _openbsd_require_system_root("uninstall")
     _username, home, _profile = _openbsd_scope(bool(system), None)
@@ -5123,9 +5132,21 @@ def _openbsd_disable_login_service(system: bool = False) -> None:
 
 
 def _openbsd_service_call(verb: str, system: bool | None) -> None:
-    """Start, stop, restart, or uninstall the crontab-backed gateway."""
-    from hermes_cli.gateway_openbsd import uninstall_boot_line
+    """Start, stop, restart, or uninstall the crontab- or rc.d-backed gateway."""
+    from hermes_cli.gateway_openbsd import (
+        rc_d_service_installed, rcctl_service_command, uninstall_boot_line)
 
+    if rc_d_service_installed():
+        if verb == "uninstall":
+            print("hermes_gateway is installed by the OpenBSD package; "
+                  "remove the package to uninstall it")
+            return
+        if verb in ("start", "stop", "restart"):
+            command = rcctl_service_command(verb, root=os.geteuid() == 0)
+            result = subprocess.run(command, check=False)
+            if result.returncode != 0:
+                raise RuntimeError(f"{' '.join(command)} failed")
+            return
     if system:
         _openbsd_require_system_root(verb or "start")
     _username, home, _profile = _openbsd_scope(bool(system), None)
@@ -5231,8 +5252,14 @@ def _openbsd_gateway_command_for(hermes_home: str) -> list[str]:
 def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None,
                               start_now: bool = False, start_on_login: bool = True) -> None:
     from hermes_cli.gateway_openbsd import (
-        boot_line_installed, install_boot_line, system_boot_command, uninstall_boot_line)
+        boot_line_installed, install_boot_line, rc_d_service_installed,
+        system_boot_command, uninstall_boot_line)
 
+    if rc_d_service_installed():
+        print("✓ OpenBSD rc.d service already installed")
+        if start_now:
+            _openbsd_service_call("start", system)
+        return
     username, home, profile = _openbsd_scope(system, run_as_user)
     if start_on_login:
         _prepare_openbsd_logs(username, home)
