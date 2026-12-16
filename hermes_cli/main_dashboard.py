@@ -453,7 +453,7 @@ def _dashboard_cmdline_for_pid(pid: int) -> list[str] | None:
                 raw = f.read()
             argv = [part.decode("utf-8", errors="replace") for part in raw.split(b"\x00") if part]
             return argv or None
-        result = _run_probe(["ps", "-p", str(pid), "-o", "command="], timeout=10)
+        result = _run_probe(["ps", "-ww", "-p", str(pid), "-o", "command="], timeout=10)
         if result.returncode != 0:
             return None
         command = (result.stdout or "").strip()
