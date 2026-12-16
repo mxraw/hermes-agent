@@ -853,6 +853,19 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     assert len(issues) == 2
 
 
+def test_deleting_a_profile_removes_openbsd_boot_entry(monkeypatch):
+    from hermes_cli import profiles
+
+    calls = []
+    monkeypatch.setattr("platform.system", lambda: "OpenBSD")
+    monkeypatch.setattr("hermes_cli.gateway._openbsd_profile", lambda: "work")
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.uninstall_boot_line",
+                        lambda home, profile: calls.append((home, profile)) or True)
+    profile_dir = Path(f"{_HOME}/profiles/work")
+    assert profiles._cleanup_gateway_service("work", profile_dir) is True
+    assert calls == [(str(profile_dir.resolve()), "work")]
+
+
 def test_pid_alive_uses_ps_zombie_probe_on_openbsd(monkeypatch):
     from hermes_cli import kanban_db_dispatch as kb
 
