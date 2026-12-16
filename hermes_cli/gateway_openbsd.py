@@ -15,10 +15,40 @@ from typing import Callable
 CRON_TAG = "hermes-gateway"
 CRON_PATH = "/usr/local/bin:/usr/bin:/bin"
 CRONTAB_TIMEOUT = 15.0
+RCD_SERVICE = "hermes_gateway"
+RCD_SCRIPT = Path("/etc/rc.d") / RCD_SERVICE
 
 
 class CrontabReadError(RuntimeError):
     """``crontab -l`` failed for a reason other than a missing crontab."""
+
+
+def rc_d_service_installed(script: str | Path = RCD_SCRIPT) -> bool:
+    """True when the OpenBSD rc.d(8) script for the gateway is installed."""
+    try:
+        return Path(script).is_file()
+    except OSError:
+        return False
+
+
+def _rcctl_ok(args: list[str], run: Callable | None, timeout: float) -> bool:
+    runner = run or subprocess.run
+    try:
+        result = runner(args, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                        timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
+def rc_d_service_enabled(run: Callable | None = None, timeout: float = CRONTAB_TIMEOUT) -> bool:
+    """True when rcctl(8) reports the hermes_gateway service enabled."""
+    return _rcctl_ok(["rcctl", "get", RCD_SERVICE, "status"], run, timeout)
+
+
+def rc_d_service_running(run: Callable | None = None, timeout: float = CRONTAB_TIMEOUT) -> bool:
+    """True when rcctl(8) reports the hermes_gateway service running."""
+    return _rcctl_ok(["rcctl", "check", RCD_SERVICE], run, timeout)
 
 
 def cron_marker(hermes_home: str, profile: str) -> str:

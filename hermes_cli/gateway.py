@@ -1482,6 +1482,18 @@ def get_gateway_runtime_snapshot(system: bool = False) -> GatewayRuntimeSnapshot
             service_scope="launchd",
         )
 
+    if is_openbsd() and not is_container():
+        from hermes_cli.gateway_openbsd import rc_d_service_installed, rc_d_service_running
+
+        if rc_d_service_installed():
+            return GatewayRuntimeSnapshot(
+                manager="OpenBSD rc.d",
+                service_installed=True,
+                service_running=rc_d_service_running(),
+                gateway_pids=gateway_pids,
+                service_scope="system",
+            )
+
     if is_openbsd() and system and os.geteuid() == 0 and not is_container():
         from hermes_constants import reset_hermes_home_override, set_hermes_home_override
 
@@ -4653,7 +4665,9 @@ def _is_service_installed() -> bool:
     if is_openbsd():
         if is_container():
             return False
-        from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_installed
+        from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_installed, rc_d_service_installed
+        if rc_d_service_installed():
+            return True
         try:
             return boot_line_installed(str(get_hermes_home().resolve()), _openbsd_profile())
         except (CrontabReadError, OSError):
@@ -4670,6 +4684,10 @@ def _is_service_running() -> bool:
             return _launchd_service_registered(get_launchd_label(), timeout=10)
         except subprocess.TimeoutExpired:
             return False
+    if is_openbsd() and not is_container():
+        from hermes_cli.gateway_openbsd import rc_d_service_installed, rc_d_service_running
+        if rc_d_service_installed():
+            return rc_d_service_running()
     # Windows "installed" doesn't mean "running"; like manual runs, a live gateway process decides.
     return len(find_gateway_pids()) > 0
 
@@ -5633,8 +5651,12 @@ def _status_host_kind() -> str:
 
 
 def _status_stopped_hints(host_kind: str, service_installed: bool) -> tuple[str, ...]:
-    if host_kind == "openbsd" and service_installed:
-        return ("  hermes gateway start    # Start in the background",)
+    if host_kind == "openbsd":
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        if rc_d_service_installed():
+            return ("  doas rcctl start hermes_gateway    # Start the rc.d service",)
+        if service_installed:
+            return ("  hermes gateway start    # Start in the background",)
     return _STATUS_STOPPED_HINTS[host_kind]
 
 
@@ -5685,16 +5707,19 @@ def _cmd_status(args):
             pass  # an older Hermes's gateway: alive, but every client of this version refuses it
         elif pids:
             print(f"✓ Gateway is running (PID: {', '.join(map(str, pids))})")
-            openbsd_crontab = is_openbsd() and snapshot.service_installed
-            if openbsd_crontab:
-                scope = _openbsd_boot_entry_scope(snapshot.service_scope)
-                print(f"  (OpenBSD {scope} crontab boot entry installed)")
+            openbsd_service = is_openbsd() and snapshot.service_installed
+            if openbsd_service:
+                if snapshot.manager == "OpenBSD rc.d":
+                    print("  (OpenBSD rc.d service installed)")
+                else:
+                    scope = _openbsd_boot_entry_scope(snapshot.service_scope)
+                    print(f"  (OpenBSD {scope} crontab boot entry installed)")
             else:
                 print("  (Running manually, not as a system service)")
             _print_runtime_health()
             _print_multiplex_standalone_reason()
             _print_served_ingress_urls()
-            if not openbsd_crontab:
+            if not openbsd_service:
                 print()
                 _print_lines(*_STATUS_RUNNING_HINTS[_status_host_kind()])
         elif snapshot.service_running:
