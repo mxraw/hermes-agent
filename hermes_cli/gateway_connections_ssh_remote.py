@@ -39,7 +39,7 @@ READY_POLL_INTERVAL_S = 0.75
 REMOTE_NOFILE_SOFT_LIMIT = 65_536
 PROBE_VERDICT_ATTEMPTS = 3
 PROBE_VERDICT_RETRY_S = 0.5
-_CREATION_TIME_RE = re.compile(r"^(?:linux:[0-9]+|darwin:[A-Za-z0-9 :+-]+)$")
+_CREATION_TIME_RE = re.compile(r"^(?:linux:[0-9]+|darwin:[A-Za-z0-9 :+-]+|openbsd:[A-Za-z0-9 :+-]+)$")
 
 
 def _err(kind: str, message: str) -> SshReachError:
@@ -367,10 +367,10 @@ if sys.platform.startswith("linux"):
   fields=raw[raw.rfind(")")+2:].split()
   value="linux:"+fields[19]
  except (OSError,IndexError,UnicodeError):pass
-elif sys.platform=="darwin":
+elif sys.platform=="darwin" or sys.platform.startswith("openbsd"):
  try:
   started=subprocess.check_output(["ps","-o","lstart=","-p",str(pid)],text=True).strip()
-  if started:value="darwin:"+started
+  if started:value=("openbsd:" if sys.platform.startswith("openbsd") else "darwin:")+started
  except (OSError,subprocess.CalledProcessError):pass
 print(value)"""
 

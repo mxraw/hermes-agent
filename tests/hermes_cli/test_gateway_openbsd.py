@@ -1421,3 +1421,11 @@ def test_openbsd_tcp_site_uses_exclusive_bind():
     assert _exclusive_bind("openbsd8") is True
     assert _exclusive_bind("darwin") is True
     assert _exclusive_bind("linux") is False
+
+
+def test_openbsd_remote_creation_time_marker_supported():
+    from hermes_cli import gateway_connections_ssh_remote as remote
+
+    assert remote._CREATION_TIME_RE.match("openbsd:Wed Dec 16 05:00:00 2026")
+    assert "openbsd" in remote._CREATION_TIME_PY
+    assert "lstart" in remote._CREATION_TIME_PY
