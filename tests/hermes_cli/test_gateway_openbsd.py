@@ -1413,3 +1413,11 @@ def test_openbsd_connection_open_url_skips_without_display(monkeypatch):
     fake = SimpleNamespace(_connection_state={
         "phase": "url", "target": {"connect_url": "https://example.test"}})
     CLIModalMixin._connection_open_url(fake)
+
+
+def test_openbsd_tcp_site_uses_exclusive_bind():
+    from gateway.platforms.tcp_site import _exclusive_bind
+
+    assert _exclusive_bind("openbsd8") is True
+    assert _exclusive_bind("darwin") is True
+    assert _exclusive_bind("linux") is False
