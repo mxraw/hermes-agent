@@ -1452,6 +1452,29 @@ def test_openbsd_remote_is_probed_as_posix():
     assert conn._posix_remote is True
 
 
+def test_openbsd_process_scans_request_unlimited_width(monkeypatch):
+    from hermes_cli import dashboard_procs, main_dashboard
+
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 1, "", "")
+
+    monkeypatch.setattr(dashboard_procs.subprocess, "run", fake_run)
+    assert dashboard_procs._iter_process_table() == []
+    assert calls[-1][:2] == ["ps", "-Aww"]
+
+    class ProbeResult:
+        returncode = 1
+        stdout = ""
+
+    monkeypatch.setattr(main_dashboard.os.path, "exists", lambda path: False)
+    monkeypatch.setattr(main_dashboard, "_run_probe", lambda args, **kwargs: (calls.append(args), ProbeResult())[1])
+    assert main_dashboard._dashboard_cmdline_for_pid(999999) is None
+    assert calls[-1][:2] == ["ps", "-ww"]
+
+
 def test_openbsd_start_time_stdlib_uses_psutil(monkeypatch):
     import psutil
     from hermes_cli import _subprocess_compat as compat
