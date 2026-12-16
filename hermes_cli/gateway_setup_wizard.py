@@ -465,6 +465,14 @@ _WIZARD_BACKEND_LABELS = {
 }
 
 
+def _wizard_backend_label(backend: str) -> str:
+    if backend == "openbsd":
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        if rc_d_service_installed():
+            return "OpenBSD rc.d"
+    return _WIZARD_BACKEND_LABELS[backend]
+
+
 # Post-setup guidance when no service backend applies, keyed by the fallthrough reason.
 _WIZARD_NO_SERVICE_LINES = {
     "wsl": (
@@ -530,7 +538,7 @@ def _wizard_install_service(backend: str) -> None:
     wsl_note = " (note: services may not survive WSL restarts)" if _gw().is_wsl() else ""
     start_now = _gw().prompt_yes_no("  Start the gateway now?", True)
     start_on_login = _gw().prompt_yes_no(
-        f"  Start the gateway automatically on login/boot as a {_WIZARD_BACKEND_LABELS[backend]} service?"
+        f"  Start the gateway automatically on login/boot as a {_wizard_backend_label(backend)} service?"
         f"{wsl_note}",
         True,
     )
