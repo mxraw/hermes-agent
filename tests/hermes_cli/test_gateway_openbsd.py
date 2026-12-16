@@ -1429,3 +1429,17 @@ def test_openbsd_remote_creation_time_marker_supported():
     assert remote._CREATION_TIME_RE.match("openbsd:Wed Dec 16 05:00:00 2026")
     assert "openbsd" in remote._CREATION_TIME_PY
     assert "lstart" in remote._CREATION_TIME_PY
+
+
+def test_openbsd_package_update_admission_refuses_with_pkg_add(monkeypatch, tmp_path):
+    from hermes_cli import update_contract
+
+    root = tmp_path / "site-packages"
+    (root / "hermes_cli").mkdir(parents=True)
+    monkeypatch.setattr(update_contract.sys, "platform", "openbsd8")
+    monkeypatch.setattr("hermes_cli.config.detect_install_method", lambda project_root=None: "unknown")
+    refusal = update_contract.evaluate_update_admission(root)
+    assert refusal is not None
+    assert refusal.code == "openbsd-package"
+    assert refusal.update_command == "doas pkg_add -u hermes"
+    assert "doas pkg_add -u hermes" in refusal.message
