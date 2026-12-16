@@ -14,11 +14,21 @@ from hermes_cli.gateway_openbsd import (
     install_boot_line,
     merge_crontab,
     missing_crontab,
+    rc_d_service_installed as _real_rc_d_service_installed,
     remove_marked_lines,
     render_cron_line,
     system_boot_command,
     uninstall_boot_line,
 )
+
+
+@pytest.fixture(autouse=True)
+def _no_host_rc_d_service(monkeypatch):
+    """Keep tests hermetic when the package is installed on the build host."""
+    import hermes_cli.gateway_openbsd as gateway_openbsd
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed",
+                        lambda *args, **kwargs: False)
 
 # Same synthetic target user as tests/hermes_cli/test_gateway_service.py.
 # These strings are not opened; tests that need a real directory use tmp_path / "alice".
@@ -1627,3 +1637,60 @@ def test_openbsd_source_checkout_without_git_is_not_package_managed(monkeypatch,
     monkeypatch.setattr("hermes_cli.config.detect_install_method", lambda project_root=None: "unknown")
     refusal = update_contract.evaluate_update_admission(root)
     assert refusal is None or refusal.code != "openbsd-package"
+
+
+def test_openbsd_rc_d_service_helpers(tmp_path):
+    from hermes_cli import gateway_openbsd
+
+    script = tmp_path / "hermes_gateway"
+    script.write_text("")
+    assert _real_rc_d_service_installed(script) is True
+    assert _real_rc_d_service_installed(tmp_path / "missing") is False
+
+    calls = []
+
+    class Result:
+        returncode = 0
+
+    def run(args, **kwargs):
+        calls.append(args)
+        return Result()
+
+    assert gateway_openbsd.rc_d_service_enabled(run=run) is True
+    assert gateway_openbsd.rc_d_service_running(run=run) is True
+    assert calls == [["rcctl", "get", "hermes_gateway", "status"],
+                     ["rcctl", "check", "hermes_gateway"]]
+
+
+def test_openbsd_rc_d_service_recognized_by_status_doctor_and_setup(monkeypatch, capsys):
+    import hermes_cli.gateway as gw
+    from hermes_cli import doctor_platform, gateway_openbsd, gateway_setup_service
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_enabled", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_running", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gw, "is_termux", lambda: False)
+    monkeypatch.setattr(gw, "is_linux", lambda: False)
+    monkeypatch.setattr(gw, "is_macos", lambda: False)
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr(gw, "find_gateway_pids", lambda *args, **kwargs: [4321])
+
+    snapshot = gw.get_gateway_runtime_snapshot()
+    assert snapshot.manager == "OpenBSD rc.d"
+    assert snapshot.service_installed is True
+    assert snapshot.service_running is True
+    assert gw._is_service_installed() is True
+    assert gw._is_service_running() is True
+    assert gateway_setup_service.service_enabled("openbsd") is True
+    assert "rcctl" in gw._status_stopped_hints("openbsd", True)[0]
+
+    monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+    monkeypatch.setattr(gw, "get_hermes_home", lambda: Path("/home/raw/.hermes"))
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda home: 4321)
+    issues = []
+    doctor_platform._check_openbsd_gateway_crontab(issues)
+    out = capsys.readouterr().out
+    assert "OpenBSD rc.d service enabled" in out
+    assert "Gateway running" in out
+    assert issues == []
