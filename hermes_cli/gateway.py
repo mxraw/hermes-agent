@@ -5134,7 +5134,7 @@ def _openbsd_disable_login_service(system: bool = False) -> None:
 def _openbsd_service_call(verb: str, system: bool | None) -> bool | None:
     """Start, stop, restart, or uninstall the crontab- or rc.d-backed gateway."""
     from hermes_cli.gateway_openbsd import (
-        rc_d_service_installed, rcctl_service_command, uninstall_boot_line)
+        RcctlError, rc_d_service_installed, rcctl_service_command, uninstall_boot_line)
 
     if rc_d_service_installed():
         if verb == "uninstall":
@@ -5145,7 +5145,7 @@ def _openbsd_service_call(verb: str, system: bool | None) -> bool | None:
             command = rcctl_service_command(verb, root=os.geteuid() == 0)
             result = subprocess.run(command, check=False)
             if result.returncode != 0:
-                raise RuntimeError(f"{' '.join(command)} failed")
+                raise RcctlError(f"{' '.join(command)} failed with exit status {result.returncode}")
             return
     if system:
         _openbsd_require_system_root(verb or "start")
