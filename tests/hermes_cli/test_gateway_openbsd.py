@@ -853,6 +853,16 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     assert len(issues) == 2
 
 
+def test_service_enabled_openbsd_system_is_false_in_container(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli.gateway_setup_service import service_enabled
+
+    monkeypatch.setattr("hermes_constants.is_container", lambda: True)
+    monkeypatch.setattr(gw, "_openbsd_scope",
+                        lambda *args, **kwargs: pytest.fail("container must not read crontab"))
+    assert service_enabled("openbsd", system=True) is False
+
+
 def test_dump_gateway_status_fallback_is_unknown_on_openbsd(monkeypatch):
     from hermes_cli import dump
     from hermes_cli import gateway as gw
