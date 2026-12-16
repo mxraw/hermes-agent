@@ -1431,6 +1431,27 @@ def test_openbsd_remote_creation_time_marker_supported():
     assert "lstart" in remote._CREATION_TIME_PY
 
 
+def test_openbsd_remote_platform_is_supported():
+    from types import SimpleNamespace
+    from hermes_cli import gateway_connections_ssh_remote as remote
+
+    ssh = SimpleNamespace(exec=lambda command: "OpenBSD\namd64\n")
+    assert remote.probe_remote_platform(ssh) == ("OpenBSD", "amd64")
+
+
+def test_openbsd_remote_is_probed_as_posix():
+    from hermes_cli.gateway_connections_ssh_transport import (
+        POSIX_REMOTE_OS, SshConnection, SshEndpoint, SshResult,
+    )
+
+    conn = SshConnection(SshEndpoint(host="box.example", user="me", port=22,
+                                     control_path="/c/s.sock"), ssh_binary="ssh")
+    conn._run = lambda args, timeout_s: SshResult(0, "OpenBSD\n", "")
+    conn._probe_posix(5)
+    assert "OpenBSD" in POSIX_REMOTE_OS
+    assert conn._posix_remote is True
+
+
 def test_openbsd_package_update_admission_refuses_with_pkg_add(monkeypatch, tmp_path):
     from hermes_cli import update_contract
 
