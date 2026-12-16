@@ -1696,6 +1696,36 @@ def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch):
     assert gw._stop_installed_service(False) is True
     assert calls == [["doas", "rcctl", "stop", "hermes_gateway"]]
 
+    monkeypatch.setattr(gw.subprocess, "run",
+                        lambda *args, **kwargs: pytest.fail("uninstall must not call rcctl"))
+    assert gw._openbsd_service_call("uninstall", False) is False
+
+
+def test_openbsd_install_skips_crontab_prompt_when_rc_d_installed(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gw, "is_managed", lambda: False)
+    monkeypatch.setattr(gw, "_guard_named_profile_under_multiplexer", lambda **kwargs: None)
+    monkeypatch.setattr(gw, "_service_mgmt_blocked", lambda: False)
+    monkeypatch.setattr(gw, "_service_backend", lambda: "openbsd")
+    monkeypatch.setattr(gw.sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    prompts = []
+    monkeypatch.setattr(gw, "prompt_yes_no", lambda question, default=True: prompts.append(question) or True)
+    installed = []
+    monkeypatch.setattr(gw, "_install_openbsd_from_cli", lambda **kwargs: installed.append(kwargs))
+    monkeypatch.setattr("hermes_cli.gateway_setup_service.record_installed_choice",
+                        lambda *args, **kwargs: None)
+    args = SimpleNamespace(gateway_command="install", if_missing=False, force=False,
+                           system=False, run_as_user=None, start_now=None,
+                           start_on_login=None, decline=False)
+    gw._cmd_install(args)
+    assert prompts == ["Start the gateway now after installing the service?"]
+    assert installed == [{"system": False, "run_as_user": None,
+                          "start_now": True, "start_on_login": True}]
+
 
 def test_openbsd_install_skips_crontab_when_rc_d_installed(monkeypatch, capsys):
     import hermes_cli.gateway as gw
