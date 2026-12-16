@@ -1727,6 +1727,20 @@ def test_openbsd_install_skips_crontab_prompt_when_rc_d_installed(monkeypatch):
                           "start_now": True, "start_on_login": True}]
 
 
+def test_openbsd_restart_all_delegates_to_rc_d_service(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    calls = []
+    monkeypatch.setattr(gw, "_service_call",
+                        lambda backend, verb, system: calls.append([backend, verb, system]))
+    monkeypatch.setattr(gw, "_openbsd_start_gateway",
+                        lambda **kwargs: pytest.fail("restart --all must not launch an unsupervised gateway"))
+    gw._restart_all_as_host(None, False)
+    assert calls == [["openbsd", "restart", False]]
+
+
 def test_openbsd_install_skips_crontab_when_rc_d_installed(monkeypatch, capsys):
     import hermes_cli.gateway as gw
     from hermes_cli import gateway_openbsd
