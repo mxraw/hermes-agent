@@ -25,6 +25,10 @@ class CrontabReadError(RuntimeError):
     """``crontab -l`` failed for a reason other than a missing crontab."""
 
 
+class RcctlError(RuntimeError):
+    """``rcctl(8)`` failed to manage the packaged hermes_gateway service."""
+
+
 def rc_d_service_installed(script: str | Path = RCD_SCRIPT) -> bool:
     """True when the OpenBSD rc.d(8) script for the gateway is installed."""
     try:
