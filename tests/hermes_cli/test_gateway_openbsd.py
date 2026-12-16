@@ -1359,3 +1359,28 @@ def test_service_enabled_tracks_the_openbsd_boot_line(monkeypatch):
     assert service_enabled("openbsd")
     monkeypatch.setattr(gw, "_is_service_installed", lambda: False)
     assert not service_enabled("openbsd")
+
+
+def test_openbsd_dashboard_skips_browser_open_without_display(monkeypatch):
+    from hermes_cli import web_server_lifecycle as lifecycle
+
+    for var in ("DISPLAY", "WAYLAND_DISPLAY"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(lifecycle.sys, "platform", "openbsd8")
+
+    def fail(*args, **kwargs):
+        raise AssertionError("must not open a browser on headless OpenBSD")
+
+    monkeypatch.setattr(lifecycle.threading, "Thread", fail)
+    lifecycle._maybe_open_browser("127.0.0.1", 9119, True, "")
+
+
+def test_openbsd_desktop_build_skips_without_display(monkeypatch):
+    from hermes_cli import source_build
+
+    for var in ("DISPLAY", "WAYLAND_DISPLAY"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(source_build.sys, "platform", "openbsd8")
+    assert source_build._headless_display() is True
+    monkeypatch.setenv("DISPLAY", ":0")
+    assert source_build._headless_display() is False

@@ -203,8 +203,10 @@ def _failure_text(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
 
 
-def _headless_linux() -> bool:
-    return sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+def _headless_display() -> bool:
+    return sys.platform.startswith(("linux", "openbsd")) and not (
+        os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    )
 
 
 def build_update_products(project_root: Path, *, desktop: bool, after_dependencies=None) -> None:
@@ -263,7 +265,7 @@ def build_update_products(project_root: Path, *, desktop: bool, after_dependenci
         if after_dependencies is not None:
             after_dependencies()
         desktop_reason = failures[-1][0] if failures else ""
-        if desktop and (desktop_skipped or _headless_linux()):
+        if desktop and (desktop_skipped or _headless_display()):
             print("  ⓘ If this host never runs the desktop app, `hermes uninstall --gui` removes it "
                   "and future updates stop building it.")
         if prepared:
