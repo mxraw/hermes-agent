@@ -73,15 +73,15 @@ def _names_console_browser(value: str) -> bool:
 def _can_open_graphical_browser() -> bool:
     """Return True only when a *graphical* browser is likely to open.
 
-    On a headless Linux box ``webbrowser.open()`` often resolves to a text-mode browser that takes
-    over the terminal. Heuristics: a ``$BROWSER`` naming a console browser refuses; on Linux a
-    display server (``$DISPLAY`` / ``$WAYLAND_DISPLAY``) is required unless ``$BROWSER`` is set
-    (a console one already returned False, so a set ``$BROWSER`` here is graphical).
+    On a headless Linux/OpenBSD box ``webbrowser.open()`` often resolves to a text-mode browser
+    that takes over the terminal. Heuristics: a ``$BROWSER`` naming a console browser refuses; on
+    Linux/OpenBSD a display server (``$DISPLAY`` / ``$WAYLAND_DISPLAY``) is required unless
+    ``$BROWSER`` is set (a console one already returned False, so a set ``$BROWSER`` here is graphical).
     """
     browser_env = os.environ.get("BROWSER", "")
     if browser_env and _names_console_browser(browser_env):
         return False
-    if sys.platform.startswith("linux"):
+    if sys.platform.startswith(("linux", "openbsd")):
         has_display = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
         if not has_display and not browser_env:
             return False
