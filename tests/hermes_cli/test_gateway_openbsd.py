@@ -1581,6 +1581,14 @@ def test_openbsd_package_update_admission_refuses_with_pkg_add(monkeypatch, tmp_
     assert "doas pkg_add -u hermes" in refusal.message
 
 
+def test_openbsd_browser_harness_uses_bsd_socket_budget():
+    from tools import browser_harness_dirs
+
+    budget = browser_harness_dirs.socket_dir_budget("openbsd8")
+    assert budget == browser_harness_dirs.socket_dir_budget("darwin")
+    assert budget is not None
+
+
 def test_openbsd_package_install_method_and_update_command(monkeypatch, tmp_path):
     from hermes_cli import config
 
