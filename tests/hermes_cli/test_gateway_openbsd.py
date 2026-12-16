@@ -1452,6 +1452,25 @@ def test_openbsd_remote_is_probed_as_posix():
     assert conn._posix_remote is True
 
 
+def test_openbsd_remote_marker_reads_ps_state(monkeypatch):
+    from hermes_cli import gateway_connections_ssh_programs as programs
+
+    ns = {}
+    exec(programs.REMOTE_MARKER_JUDGE_PY, ns)
+    monkeypatch.setattr(ns["sys"], "platform", "openbsd8")
+    monkeypatch.setattr(ns["os"], "kill", lambda pid, sig: None)
+    calls = []
+
+    def fake_check_output(argv, **kwargs):
+        calls.append(argv)
+        return "Z+\n"
+
+    monkeypatch.setattr(ns["subprocess"], "check_output", fake_check_output)
+    assert ns["marker_stat"](123) == ["Z+"]
+    assert ns["marker_alive"](123) is False
+    assert calls and calls[0][:3] == ["ps", "-o", "stat="]
+
+
 def test_openbsd_package_update_admission_refuses_with_pkg_add(monkeypatch, tmp_path):
     from hermes_cli import update_contract
 
