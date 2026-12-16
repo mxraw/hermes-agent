@@ -1803,6 +1803,15 @@ def test_openbsd_rc_d_service_recognized_by_status_doctor_and_setup(monkeypatch,
     assert issues == []
 
 
+def test_openbsd_wizard_names_rc_d_when_installed(monkeypatch):
+    from hermes_cli import gateway_openbsd, gateway_setup_wizard
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    assert gateway_setup_wizard._wizard_backend_label("openbsd") == "OpenBSD rc.d"
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: False)
+    assert gateway_setup_wizard._wizard_backend_label("openbsd") == "per-user crontab"
+
+
 def test_openbsd_rcd_supervised_gateway_skips_conflict_guard(monkeypatch):
     import hermes_cli.gateway as gw
 
