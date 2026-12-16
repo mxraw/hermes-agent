@@ -338,6 +338,19 @@ def _remove_launchd_gateway() -> bool:
     return bool(plists)
 
 
+def _remove_openbsd_gateway() -> bool:
+    """OpenBSD: remove this profile's crontab boot entry."""
+    from hermes_constants import get_hermes_home
+    from hermes_cli.gateway import _openbsd_profile
+    from hermes_cli.gateway_openbsd import uninstall_boot_line
+
+    home = str(get_hermes_home().resolve())
+    if not uninstall_boot_line(home, _openbsd_profile()):
+        return False
+    log_success("Removed OpenBSD crontab boot entry")
+    return True
+
+
 def _remove_windows_gateway() -> bool:
     """Windows: uninstall Scheduled Task + Startup-folder entry via ``gateway_windows`` (it owns
     schtasks /Delete, the .cmd unlink and stopping the detached pythonw gateway)."""
@@ -364,6 +377,7 @@ def _remove_windows_gateway() -> bool:
 _GATEWAY_SERVICE_REMOVERS = {
     "Linux": (_remove_systemd_gateway, "Could not check systemd gateway services"),
     "Darwin": (_remove_launchd_gateway, "Could not remove launchd gateway service"),
+    "OpenBSD": (_remove_openbsd_gateway, "Could not remove OpenBSD crontab boot entry"),
     "Windows": (_remove_windows_gateway, "Could not check Windows gateway service")}
 
 # Windows helpers. install.ps1 leaves four things no rc file covers: User-scope env vars
