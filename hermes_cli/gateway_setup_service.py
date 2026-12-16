@@ -206,6 +206,10 @@ def _launchd_login_enabled(gw) -> bool:
 
 
 def _service_installed_for_scope(gw, backend: str | None, system: bool | None = None) -> bool:
+    if backend == "openbsd":
+        from hermes_constants import is_container
+        if is_container():
+            return False
     if backend == "openbsd" and system is True:
         try:
             _username, home, profile = gw._openbsd_scope(True, None)
