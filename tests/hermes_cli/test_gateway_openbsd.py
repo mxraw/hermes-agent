@@ -1452,6 +1452,20 @@ def test_openbsd_remote_is_probed_as_posix():
     assert conn._posix_remote is True
 
 
+def test_openbsd_start_time_stdlib_uses_psutil(monkeypatch):
+    import psutil
+    from hermes_cli import _subprocess_compat as compat
+
+    class FakeProc:
+        def __init__(self, pid):
+            self.pid = pid
+
+    monkeypatch.setattr(compat.sys, "platform", "openbsd8")
+    monkeypatch.setattr(psutil, "Process", FakeProc)
+    monkeypatch.setattr("hermes_cli.process_identity.process_birth", lambda proc: 42.126)
+    assert compat.process_start_time_stdlib(999999) == 4213
+
+
 def test_openbsd_migration_pid_owner_uses_ps(monkeypatch):
     from hermes_cli import gateway_migrate_guards as guards
 
