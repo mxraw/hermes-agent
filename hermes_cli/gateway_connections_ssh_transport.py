@@ -38,6 +38,7 @@ CONTROL_PERSIST_S = 300
 # so the idle timer cannot silently drop their listeners.
 CONTROL_FORWARD_KEEPALIVE_S = min(60.0, CONTROL_PERSIST_S / 2)
 SUN_PATH_MAX = 104
+POSIX_REMOTE_OS = ("Linux", "Darwin", "OpenBSD")
 
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 _HOSTNAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
