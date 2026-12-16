@@ -1741,6 +1741,23 @@ def test_openbsd_restart_all_delegates_to_rc_d_service(monkeypatch):
     assert calls == [["openbsd", "restart", False]]
 
 
+def test_openbsd_rcctl_failure_is_explained(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+    from hermes_cli.gateway_command_errors import explain_service_failure
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gw.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=1))
+    with pytest.raises(gateway_openbsd.RcctlError) as exc_info:
+        gw._openbsd_service_call("start", False)
+    lines = explain_service_failure(exc_info.value)
+    assert lines is not None
+    assert "rc.d service" in lines[0]
+    assert "rcctl start hermes_gateway failed" in lines[1]
+
+
 def test_openbsd_install_skips_crontab_when_rc_d_installed(monkeypatch, capsys):
     import hermes_cli.gateway as gw
     from hermes_cli import gateway_openbsd
