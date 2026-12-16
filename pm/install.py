@@ -1209,6 +1209,12 @@ def drift(*, include_venv: bool = True, venv_current: bool | None = None) -> dic
     during a partial update) are skipped, not fatal. *venv_current* is a
     verdict the caller computed moments ago (the launch's), used instead of
     recomputing the dependency stamp."""
+    try:
+        stamp = json.loads(paths.install_stamp_path(paths.repo_root()).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        stamp = None
+    if isinstance(stamp, dict) and stamp.get("distribution") == "openbsd":
+        return {}  # OpenBSD packages supply their tools; PM tracks no store here.
     if not paths.facts_path().is_file() and not paths.runtime_facts_path().is_file():
         return {}
     if nix_package() is not None:
