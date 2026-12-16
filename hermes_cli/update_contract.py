@@ -148,6 +148,7 @@ def evaluate_update_admission(project_root: Path) -> Optional[UpdateRefusal]:
         if is_nix_install_method(method) or method == "apt":
             return _refusal(method if method == "apt" else "nix", method)
         if (method == "unknown" and sys.platform.startswith("openbsd")
+                and project_root.name == "site-packages"
                 and (project_root / "hermes_cli").is_dir()
                 and not (project_root / ".git").exists()):
             return UpdateRefusal(
