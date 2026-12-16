@@ -862,6 +862,20 @@ def test_gateway_runtime_service_skips_openbsd_crontab_in_container(monkeypatch)
     assert service._openbsd(Path(_HOME), 0.0) is None
 
 
+def test_openbsd_headless_browser_open_refuses_without_display(monkeypatch):
+    from hermes_cli import auth_device_flow as flow
+
+    for var in ("DISPLAY", "WAYLAND_DISPLAY", "BROWSER"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(flow.sys, "platform", "openbsd8")
+
+    class _Browser:
+        name = "google-chrome"
+
+    monkeypatch.setattr(flow.webbrowser, "get", lambda *args, **kwargs: _Browser())
+    assert flow._can_open_graphical_browser() is False
+
+
 def test_service_enabled_openbsd_system_is_false_in_container(monkeypatch):
     import hermes_cli.gateway as gw
     from hermes_cli.gateway_setup_service import service_enabled
