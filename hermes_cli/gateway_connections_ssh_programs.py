@@ -15,7 +15,7 @@ lock; a refused payload exits 75 with the verdict on stderr.
 """
 
 REMOTE_MARKER_JUDGE_PY = r'''
-import os,re,sys,time
+import os,re,subprocess,sys,time
 MARKER_INT_RE=re.compile(r'[0-9]+')
 MARKER_CT_RE=re.compile(r'ct:([0-9]+(?:\.[0-9]+)?)')
 MARKER_DELEGATE_RE=re.compile(r'delegate:([0-9]+) ct:([0-9]+(?:\.[0-9]+)?)')
@@ -53,8 +53,11 @@ def marker_judge(text,env):
     return ('ours' if 'ours' in states else 'live' if live else 'dead'),(live[0] if live else None)
 
 def marker_stat(pid):
-    raw=open('/proc/%d/stat'%pid).read()
-    return raw[raw.rfind(')')+2:].split()
+    if sys.platform.startswith('linux'):
+        raw=open('/proc/%d/stat'%pid).read()
+        return raw[raw.rfind(')')+2:].split()
+    out=subprocess.check_output(['ps','-o','stat=','-p',str(pid)],stderr=subprocess.DEVNULL,text=True,timeout=5).strip()
+    return [out] if out else []
 
 def marker_win(pid):
     # (alive, creation unix seconds or None); an open we are denied is alive with no ct.
@@ -79,8 +82,8 @@ def marker_alive(pid):
     try:os.kill(pid,0)
     except (ProcessLookupError,OverflowError):return False
     except OSError:pass  # EPERM or unprovable: alive (fail closed)
-    try:return marker_stat(pid)[0]!='Z'
-    except (OSError,IndexError):return True
+    try:return 'Z' not in marker_stat(pid)[0]
+    except Exception:return True
 
 def marker_ct(pid):
     # psutil.create_time() without psutil; unreadable => None => the v1 age ceiling.
