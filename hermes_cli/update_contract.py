@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from hermes_cli.steward import STEWARD_APT_TERMUX, STEWARD_DESKTOP, STEWARD_DOCKER, STEWARD_NIX
+from hermes_cli.steward import STEWARD_APT_TERMUX, STEWARD_DESKTOP, STEWARD_DOCKER, STEWARD_NIX, STEWARD_OPENBSD
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +61,7 @@ _STEWARD_UPDATE_METHODS: dict[str, str] = {
     STEWARD_DOCKER: "docker",
     STEWARD_NIX: "nix",
     STEWARD_APT_TERMUX: "apt",
+    STEWARD_OPENBSD: "openbsd",
 }
 
 
