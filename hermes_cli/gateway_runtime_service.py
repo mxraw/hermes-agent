@@ -322,6 +322,9 @@ def _windows(home: Path, deadline: float) -> ExistingService | None:
 
 
 def _openbsd(home: Path, deadline: float) -> ExistingService | None:
+    from hermes_constants import is_container
+    if is_container():
+        return None
     from gateway.status import live_gateway_pid_for_home
     from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_profile
     home = Path(home).resolve()
