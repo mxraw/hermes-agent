@@ -1,4 +1,4 @@
-"""Remote ``hermes serve`` lifecycle over an SSH ControlMaster (Linux/macOS remotes).
+"""Remote ``hermes serve`` lifecycle over an SSH ControlMaster (Linux/macOS/OpenBSD remotes).
 
 Server-side port of ``apps/desktop/electron/remote-lifecycle.ts``: locate the remote Hermes, gate
 the platform, refuse while a remote install update is in progress, reuse a provably-owned
@@ -23,7 +23,12 @@ from datetime import UTC, datetime
 from typing import Any, Callable
 
 from hermes_cli.gateway_connections_ssh_programs import REMOTE_MARKER_GATE_PY
-from hermes_cli.gateway_connections_ssh_transport import SshConnection, SshReachError, with_remote_timeout
+from hermes_cli.gateway_connections_ssh_transport import (
+    POSIX_REMOTE_OS,
+    SshConnection,
+    SshReachError,
+    with_remote_timeout,
+)
 
 LOCKFILE_SCHEMA_VERSION = 2
 # Bumped when the client<->serve reuse contract changes so an old serve is never reattached.
@@ -31,7 +36,7 @@ PROTOCOL_VERSION = 1
 # The remote log is `>> log 2>&1`: merged output, not line-accurate (backend-ready.ts).
 READY_RE = re.compile(r"(?<!\w)HERMES_(?:BACKEND|DASHBOARD)_READY port=(\d+)")
 REMOTE_LOCK_DIR = "~/.hermes/desktop-ssh"
-SUPPORTED_REMOTE_OS = ("Linux", "Darwin")
+SUPPORTED_REMOTE_OS = POSIX_REMOTE_OS
 # A busy remote's cold boot can take 60-150s before READY; a warm start announces in <1s.
 DEFAULT_READY_TIMEOUT_S = 120.0
 READY_POLL_INTERVAL_S = 0.75
@@ -154,7 +159,7 @@ def probe_remote_platform(ssh: SshConnection) -> tuple[str, str]:
     if os_name not in SUPPORTED_REMOTE_OS:
         raise _err("unsupported-platform",
                    f'Unsupported remote platform "{os_name or "unknown"}". Gateway SSH connections support '
-                   "Linux and macOS remote hosts.")
+                   "Linux, macOS, and OpenBSD remote hosts.")
     return os_name, arch
 
 
