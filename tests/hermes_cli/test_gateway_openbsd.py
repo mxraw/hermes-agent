@@ -1452,6 +1452,25 @@ def test_openbsd_remote_is_probed_as_posix():
     assert conn._posix_remote is True
 
 
+def test_openbsd_migration_pid_owner_uses_ps(monkeypatch):
+    from hermes_cli import gateway_migrate_guards as guards
+
+    monkeypatch.setattr(guards.os, "stat", lambda path: (_ for _ in ()).throw(FileNotFoundError(path)))
+    calls = []
+
+    class Result:
+        returncode = 0
+        stdout = "1000\n"
+
+    def fake_run(argv, **kwargs):
+        calls.append(argv)
+        return Result()
+
+    monkeypatch.setattr(guards.subprocess, "run", fake_run)
+    assert guards._pid_uid(123) == 1000
+    assert calls[0][:3] == ["ps", "-o", "uid="]
+
+
 def test_openbsd_sqlite_lock_start_time_uses_psutil(monkeypatch):
     import psutil
     from persistence.sqlite._state import common
