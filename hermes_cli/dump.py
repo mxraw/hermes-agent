@@ -105,7 +105,7 @@ def _gateway_status() -> str:
             return f"running ({mode}{pid})"
         return f"stopped ({snapshot.manager})"
     except Exception:
-        return "unknown" if sys.platform.startswith(("linux", "darwin")) else "N/A"
+        return "unknown" if sys.platform.startswith(("linux", "darwin", "openbsd")) else "N/A"
 
 
 def _count_skills(hermes_home: Path) -> int:
