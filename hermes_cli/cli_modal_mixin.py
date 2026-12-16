@@ -933,7 +933,9 @@ class CLIModalMixin:
     def _connection_open_url(self) -> None:
         state = self._connection_state
         if state and state.get("phase") == "url" and state["target"].get("connect_url"):
-            webbrowser.open(state["target"]["connect_url"])
+            from hermes_cli.auth_device_flow import _can_open_graphical_browser
+            if _can_open_graphical_browser():
+                webbrowser.open(state["target"]["connect_url"])
 
     def _connection_cancel(self) -> None:
         self._connection_answer(approve=False)
