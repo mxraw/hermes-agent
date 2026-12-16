@@ -226,19 +226,23 @@ def _write_dashboard_ready_file(actual_port: int) -> None:
 def _maybe_open_browser(host: str, actual_port: int, open_browser: bool, initial_profile: str) -> None:
     """Open the dashboard URL in the user's browser if appropriate.
 
-    Skips headless Linux (no DISPLAY/WAYLAND_DISPLAY) so a TUI browser can't
-    SIGHUP the server; maps ``0.0.0.0``/``::`` binds to ``127.0.0.1``.
+    Skips headless Linux/OpenBSD (no DISPLAY/WAYLAND_DISPLAY) so a TUI
+    browser can't SIGHUP the server; maps ``0.0.0.0``/``::`` binds to
+    ``127.0.0.1``.
     """
     if not open_browser:
         return
 
     import webbrowser
 
-    _has_display = sys.platform != "linux" or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    headless_platform = sys.platform.startswith(("linux", "openbsd"))
+    _has_display = not headless_platform or bool(
+        os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    )
     if not _has_display:
         _log.debug(
             "Skipping browser-open: no DISPLAY or WAYLAND_DISPLAY detected "
-            "(headless Linux). Pass --no-open to suppress this detection."
+            "(headless Linux/OpenBSD). Pass --no-open to suppress this detection."
         )
         return
 
