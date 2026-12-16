@@ -5131,7 +5131,7 @@ def _openbsd_disable_login_service(system: bool = False) -> None:
     uninstall_boot_line(home, _profile)
 
 
-def _openbsd_service_call(verb: str, system: bool | None) -> None:
+def _openbsd_service_call(verb: str, system: bool | None) -> bool | None:
     """Start, stop, restart, or uninstall the crontab- or rc.d-backed gateway."""
     from hermes_cli.gateway_openbsd import (
         rc_d_service_installed, rcctl_service_command, uninstall_boot_line)
@@ -5140,7 +5140,7 @@ def _openbsd_service_call(verb: str, system: bool | None) -> None:
         if verb == "uninstall":
             print("hermes_gateway is installed by the OpenBSD package; "
                   "remove the package to uninstall it")
-            return
+            return False
         if verb in ("start", "stop", "restart"):
             command = rcctl_service_command(verb, root=os.geteuid() == 0)
             result = subprocess.run(command, check=False)
@@ -5303,6 +5303,7 @@ def _cmd_install(args):
                               start_on_login=getattr(args, 'start_on_login', None),
                               elevated_handoff=getattr(args, 'elevated_handoff', False))
     elif backend == "openbsd":
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
         non_interactive = not (hasattr(sys.stdin, "isatty") and sys.stdin.isatty())
         start_now = getattr(args, "start_now", None)
         if start_now is None:
@@ -5310,8 +5311,11 @@ def _cmd_install(args):
                 "Start the gateway now after installing the service?", True)
         start_on_login = getattr(args, "start_on_login", None)
         if start_on_login is None:
-            start_on_login = True if non_interactive else prompt_yes_no(
-                "Install a per-user crontab line to start the gateway at boot?", True)
+            if rc_d_service_installed():
+                start_on_login = True
+            else:
+                start_on_login = True if non_interactive else prompt_yes_no(
+                    "Install a per-user crontab line to start the gateway at boot?", True)
         _install_openbsd_from_cli(system=system, run_as_user=run_as_user,
                                   start_now=start_now, start_on_login=start_on_login)
     else:
