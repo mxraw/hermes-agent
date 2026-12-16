@@ -8,6 +8,7 @@ use <command>" instead of a silent non-update), and exits 2 on CLI surfaces.
 from __future__ import annotations
 
 import logging
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -146,6 +147,17 @@ def evaluate_update_admission(project_root: Path) -> Optional[UpdateRefusal]:
             return _refusal("docker", method)
         if is_nix_install_method(method) or method == "apt":
             return _refusal(method if method == "apt" else "nix", method)
+        if (method == "unknown" and sys.platform.startswith("openbsd")
+                and (project_root / "hermes_cli").is_dir()
+                and not (project_root / ".git").exists()):
+            return UpdateRefusal(
+                code="openbsd-package",
+                message=(
+                    "✗ This Hermes install is managed by the OpenBSD package.\n"
+                    "  Update it with:\n    doas pkg_add -u hermes"
+                ),
+                update_command="doas pkg_add -u hermes",
+            )
     except Exception as exc:
         logger.debug("Install-method admission check failed: %s", exc)
 
