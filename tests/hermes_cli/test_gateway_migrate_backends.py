@@ -636,7 +636,7 @@ def test_real_entry_point_report_writes_only_what_plain_migrate_dry_run_writes(t
     assert payload["applied"] is False
     assert [b["pid"] for b in payload["backends"]] == [424242]
 
-    assert ["ps", "-A"] in [c[:2] for c in calls]
+    assert ["ps", "-Aww"] in [c[:2] for c in calls]
     for call in calls:
         tool, rest = call[0], [a for a in call[1:] if a != "--user"]
         assert tool not in {"kill", "pkill", "killall", "docker"}, call
