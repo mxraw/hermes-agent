@@ -109,6 +109,7 @@ def find_shell_configs() -> list:
         home / ".bashrc",
         home / ".bash_profile",
         home / ".profile",
+        home / ".kshrc",
         home / ".zshrc",
         home / ".zprofile",
     ]

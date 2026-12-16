@@ -66,7 +66,7 @@ class TestHappyPath:
         Guards the single resolver's coverage: an rc the resolver misses keeps
         a stale Hermes PATH entry after uninstall.
         """
-        names = (".bashrc", ".bash_profile", ".profile", ".zshrc", ".zprofile")
+        names = (".bashrc", ".bash_profile", ".profile", ".kshrc", ".zshrc", ".zprofile")
         for name in names:
             (fake_home / name).write_text(ZSHRC, encoding="utf-8")
 
