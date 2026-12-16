@@ -41,6 +41,7 @@ from gateway.restart import (
     GATEWAY_FATAL_CONFIG_EXIT_CODE,
     GATEWAY_SERVICE_RESTART_EXIT_CODE,
     is_gateway_supervisor_process,
+    is_supervised_gateway_launch,
     parse_cron_drain_timeout,
     parse_restart_after_turn_timeout,
     parse_restart_drain_timeout,
@@ -4220,7 +4221,7 @@ def _guard_supervised_gateway_conflict(force: bool = False) -> None:
 
     See #35240.
     """
-    if force or _running_under_gateway_supervisor():
+    if force or _running_under_gateway_supervisor() or is_supervised_gateway_launch():
         return
     # Every entrypoint now ensures a detached gateway, so this runs on hosts with no service at
     # all (headless runners with no user bus). Without an installed unit/plist/task there is
