@@ -1694,3 +1694,12 @@ def test_openbsd_rc_d_service_recognized_by_status_doctor_and_setup(monkeypatch,
     assert "OpenBSD rc.d service enabled" in out
     assert "Gateway running" in out
     assert issues == []
+
+
+def test_openbsd_rcd_supervised_gateway_skips_conflict_guard(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setenv("HERMES_SUPERVISED_CHILD", "1")
+    monkeypatch.setattr(gw, "_is_service_installed",
+                        lambda: pytest.fail("supervised gateway must not probe its own service"))
+    gw._guard_supervised_gateway_conflict()
