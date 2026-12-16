@@ -1452,6 +1452,19 @@ def test_openbsd_remote_is_probed_as_posix():
     assert conn._posix_remote is True
 
 
+def test_openbsd_sqlite_lock_start_time_uses_psutil(monkeypatch):
+    import psutil
+    from persistence.sqlite._state import common
+
+    class FakeProc:
+        def __init__(self, pid):
+            self.pid = pid
+
+    monkeypatch.setattr(psutil, "Process", FakeProc)
+    monkeypatch.setattr("hermes_cli.process_identity.process_birth", lambda proc: 42.126)
+    assert common._proc_start_ticks(999999) == 4213
+
+
 def test_openbsd_memory_setup_uses_resolved_bash(monkeypatch):
     import subprocess
     from hermes_cli import web_server_memory as memory
