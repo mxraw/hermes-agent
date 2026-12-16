@@ -1398,3 +1398,18 @@ def test_openbsd_portal_open_refuses_without_display(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "Could not launch a browser" in out
     assert portal_cli.SUBSCRIPTION_URL in out
+
+
+def test_openbsd_connection_open_url_skips_without_display(monkeypatch):
+    from types import SimpleNamespace
+    from hermes_cli import cli_modal_mixin
+    from hermes_cli.cli_modal_mixin import CLIModalMixin
+
+    for var in ("DISPLAY", "WAYLAND_DISPLAY", "BROWSER"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(cli_modal_mixin.sys, "platform", "openbsd8")
+    monkeypatch.setattr(cli_modal_mixin.webbrowser, "open",
+                        lambda *args, **kwargs: pytest.fail("must not launch a browser"))
+    fake = SimpleNamespace(_connection_state={
+        "phase": "url", "target": {"connect_url": "https://example.test"}})
+    CLIModalMixin._connection_open_url(fake)
