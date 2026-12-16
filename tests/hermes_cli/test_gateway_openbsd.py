@@ -1452,6 +1452,22 @@ def test_openbsd_remote_is_probed_as_posix():
     assert conn._posix_remote is True
 
 
+def test_openbsd_memory_setup_uses_resolved_bash(monkeypatch):
+    import subprocess
+    from hermes_cli import web_server_memory as memory
+
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(kwargs)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("pm.shell.bash", lambda: "/usr/local/bin/bash")
+    monkeypatch.setattr(memory.subprocess, "run", fake_run)
+    memory._run_setup_command("echo hi", display="echo hi", shell=True)
+    assert calls[0]["executable"] == "/usr/local/bin/bash"
+
+
 def test_openbsd_has_no_systemd_service_globs(monkeypatch):
     from hermes_platform.resolver import known_dirs
 
