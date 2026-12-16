@@ -305,7 +305,15 @@ def detect_install_method(project_root: Optional[Path] = None) -> str:
             return "git"
     except OSError:
         pass
+    if is_openbsd_package_root(root):
+        return "openbsd"
     return "unknown"
+
+
+def is_openbsd_package_root(root: Path) -> bool:
+    """True for the OpenBSD package's installed site-packages tree."""
+    return (sys.platform.startswith("openbsd") and root.name == "site-packages"
+            and (root / "hermes_cli").is_dir())
 
 
 def _running_in_container() -> bool:
@@ -326,6 +334,7 @@ def is_nix_install_method(method: str) -> bool:
 _UPDATE_COMMAND_BY_METHOD = {
     "docker": "docker pull nousresearch/hermes-agent:latest",
     "apt": "pkg upgrade hermes-agent",  # "apt" == Termux APT by contract; uses Termux's `pkg`.
+    "openbsd": "doas pkg_add -u hermes",
 }
 
 

@@ -30,7 +30,7 @@ def _python_repair_hint() -> str:
     method = detect_install_method(PROJECT_ROOT)
     if is_nix_install_method(method):
         return recommended_update_command_for_method(method)
-    if method in ("docker", "apt"):
+    if method in ("docker", "apt", "openbsd"):
         command = recommended_update_command_for_method(method)
         return f"Run `{command}`" + (", then recreate the Hermes container" if method == "docker" else "")
     return "Run `hermes pm repair`, then restart Hermes"
@@ -53,7 +53,8 @@ def _sqlite_upgrade_hint(install_method: str | None = None) -> str:
     method = install_method or detect_install_method(PROJECT_ROOT)
     cmd = recommended_update_command_for_method(method)
     action = cmd if is_nix_install_method(method) else {  # nix: prose guidance, not a shell command
-        "docker": f"run `{cmd}`, then recreate all Hermes containers", "apt": f"run `{cmd}`"}.get(method, "run `hermes update`")
+        "docker": f"run `{cmd}`, then recreate all Hermes containers", "apt": f"run `{cmd}`",
+        "openbsd": f"run `{cmd}`"}.get(method, "run `hermes update`")
     return f"({action}; fixed versions: 3.51.3+ / 3.50.7 / 3.44.6 — see https://sqlite.org/wal.html#walresetbug)"
 
 
@@ -1049,7 +1050,7 @@ def _check_command_installation(should_fix: bool, f: Finding) -> None:
             check_warn(f"Hermes command not on PATH ({method}-managed)")
             f.manual_issues.append(_python_repair_hint())
         return
-    if sys.platform.startswith("openbsd") and method == "unknown" and _is_openbsd_package_layout(PROJECT_ROOT):
+    if sys.platform.startswith("openbsd") and method in ("unknown", "openbsd") and _is_openbsd_package_layout(PROJECT_ROOT):
         command = shutil.which("hermes")
         if command:
             check_ok(f"Hermes command installed by the OpenBSD package ({command})")
