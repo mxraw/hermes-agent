@@ -1886,6 +1886,12 @@ def _cleanup_gateway_service(name: str, profile_dir: Path) -> bool:
                 removed = True
         elif system == "Windows":
             removed = remove_windows_task()
+        elif system == "OpenBSD":
+            from hermes_cli.gateway import _openbsd_profile
+            from hermes_cli.gateway_openbsd import uninstall_boot_line
+            removed = uninstall_boot_line(str(profile_dir.resolve()), _openbsd_profile())
+            if removed:
+                print("✓ OpenBSD crontab boot entry removed")
         return removed
     except Exception as e:
         print(f"⚠ Service cleanup: {e}")
