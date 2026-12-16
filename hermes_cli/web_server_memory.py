@@ -106,10 +106,16 @@ def _memory_provider_setup_env() -> dict[str, str]:
 def _run_setup_command(
     command: Any, *, display: str, shell: bool = False, timeout: int = 180
 ) -> subprocess.CompletedProcess:
+    if shell:
+        import pm.shell
+
+        executable = pm.shell.bash() or "bash"
+    else:
+        executable = None
     return subprocess.run(
         command,
         shell=shell,
-        executable="/bin/bash" if shell else None,
+        executable=executable,
         env=_memory_provider_setup_env(),
         capture_output=True,
         text=True,
