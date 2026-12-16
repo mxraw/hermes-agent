@@ -853,6 +853,16 @@ def test_doctor_reports_openbsd_crontab_service_state(monkeypatch, capsys):
     assert len(issues) == 2
 
 
+def test_dump_gateway_status_fallback_is_unknown_on_openbsd(monkeypatch):
+    from hermes_cli import dump
+    from hermes_cli import gateway as gw
+
+    monkeypatch.setattr(dump.sys, "platform", "openbsd8")
+    monkeypatch.setattr(gw, "get_gateway_runtime_snapshot",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("boom")))
+    assert dump._gateway_status() == "unknown"
+
+
 def test_uninstall_removes_openbsd_crontab_boot_entry(monkeypatch):
     from hermes_cli import uninstall
 
