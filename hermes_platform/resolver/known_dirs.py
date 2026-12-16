@@ -60,12 +60,14 @@ def gateway_service_definition_globs() -> tuple[str, ...]:
         return ("%APPDATA%/Microsoft/Windows/Start Menu/Programs/Startup/Hermes_Gateway*",)
     if sys.platform == "darwin":
         return ("~/Library/LaunchAgents/ai.hermes.gateway*.plist",)
-    return ("$XDG_CONFIG_HOME/systemd/user/hermes-gateway*.service", "~/.config/systemd/user/hermes-gateway*.service")
+    if sys.platform.startswith("linux"):
+        return ("$XDG_CONFIG_HOME/systemd/user/hermes-gateway*.service", "~/.config/systemd/user/hermes-gateway*.service")
+    return ()
 
 
 def system_gateway_service_definition_globs() -> tuple[str, ...]:
     """Machine-wide gateway services. Each runs as the account its ``User=`` names (root when none)."""
-    return ("/etc/systemd/system/hermes-gateway*.service",) if _POSIX and sys.platform != "darwin" else ()
+    return ("/etc/systemd/system/hermes-gateway*.service",) if sys.platform.startswith("linux") else ()
 
 
 def mac_privacy_protected_dirs() -> tuple[str, ...]:

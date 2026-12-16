@@ -1452,6 +1452,17 @@ def test_openbsd_remote_is_probed_as_posix():
     assert conn._posix_remote is True
 
 
+def test_openbsd_has_no_systemd_service_globs(monkeypatch):
+    from hermes_platform.resolver import known_dirs
+
+    monkeypatch.setattr(known_dirs.sys, "platform", "openbsd8")
+    assert known_dirs.gateway_service_definition_globs() == ()
+    assert known_dirs.system_gateway_service_definition_globs() == ()
+    monkeypatch.setattr(known_dirs.sys, "platform", "linux")
+    assert known_dirs.gateway_service_definition_globs()
+    assert known_dirs.system_gateway_service_definition_globs()
+
+
 def test_openbsd_remote_marker_reads_ps_state(monkeypatch):
     from hermes_cli import gateway_connections_ssh_programs as programs
 
