@@ -1581,6 +1581,23 @@ def test_openbsd_package_update_admission_refuses_with_pkg_add(monkeypatch, tmp_
     assert "doas pkg_add -u hermes" in refusal.message
 
 
+def test_openbsd_package_stamp_is_a_steward_and_skips_pm_drift(monkeypatch, tmp_path):
+    import json
+    from hermes_cli import steward
+    from pm import install, paths
+
+    root = tmp_path / "site-packages"
+    (root / "hermes_cli").mkdir(parents=True)
+    stamp = root / "install-stamp.json"
+    stamp.write_text(json.dumps({"distribution": "openbsd", "updateMechanism": "external"}))
+    assert steward.sealed_steward(root) == "openbsd"
+    assert "doas pkg_add -u hermes" in steward.steward_update_message("openbsd")
+    monkeypatch.setattr(paths, "repo_root", lambda: root)
+    monkeypatch.setattr(paths, "install_stamp_path", lambda project_root: stamp)
+    monkeypatch.setattr(install, "_lockfile", lambda: (_ for _ in ()).throw(AssertionError("should skip drift")))
+    assert install.drift() == {}
+
+
 def test_openbsd_browser_harness_uses_bsd_socket_budget():
     from tools import browser_harness_dirs
 
