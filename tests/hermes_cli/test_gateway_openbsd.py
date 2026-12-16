@@ -1689,6 +1689,13 @@ def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch):
     gw._openbsd_service_call("stop", False)
     assert calls[-1] == ["doas", "rcctl", "stop", "hermes_gateway"]
 
+    calls.clear()
+    monkeypatch.setattr(gw, "_installed_service_kind", lambda: None)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    assert gw._stop_installed_service(False) is True
+    assert calls == [["doas", "rcctl", "stop", "hermes_gateway"]]
+
 
 def test_openbsd_install_skips_crontab_when_rc_d_installed(monkeypatch, capsys):
     import hermes_cli.gateway as gw

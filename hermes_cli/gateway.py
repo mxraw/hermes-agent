@@ -4874,17 +4874,12 @@ def _block_until_terminated() -> None:
 
 
 def _installed_service_kind_for(windows) -> str | None:
-    """``"systemd"`` / ``"launchd"`` / ``"openbsd"`` when the unit/plist/rc.d script exists,
-    else ``"windows"`` iff ``windows()`` (a thunk so it runs last, like every caller's
-    original ladder), else None."""
+    """``"systemd"`` / ``"launchd"`` when the unit/plist exists, else ``"windows"`` iff ``windows()``
+    (a thunk so it runs last, like every caller's original ladder), else None."""
     if _systemd_unit_installed():
         return "systemd"
     if is_macos() and get_launchd_plist_path().exists():
         return "launchd"
-    if is_openbsd() and not is_container():
-        from hermes_cli.gateway_openbsd import rc_d_service_installed
-        if rc_d_service_installed():
-            return "openbsd"
     return "windows" if windows() else None
 
 
@@ -4894,8 +4889,13 @@ def _installed_service_kind() -> str | None:
 
 
 def _stop_installed_service(system: bool) -> bool:
-    """Stop the installed systemd/launchd/Windows service. Returns True if one was stopped."""
-    if (kind := _installed_service_kind()) is None:
+    """Stop the installed systemd/launchd/Windows/OpenBSD service. Returns True if one was stopped."""
+    kind = _installed_service_kind()
+    if kind is None and is_openbsd() and not is_container():
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        if rc_d_service_installed():
+            kind = "openbsd"
+    if kind is None:
         return False
     # SystemScopeRequiresRootError is a RuntimeError and must propagate from systemd_stop.
     stop_errors = (subprocess.CalledProcessError, RuntimeError) if kind in ("windows", "openbsd") else (subprocess.CalledProcessError,)
