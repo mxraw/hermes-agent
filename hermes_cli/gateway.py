@@ -5500,6 +5500,11 @@ def _restart_all(system: bool, detach: bool = False) -> None:
 
 
 def _restart_all_as_host(owner, system: bool, detach: bool = False, owe_online_notice=lambda: None) -> None:
+    if is_openbsd():
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        if rc_d_service_installed():
+            _service_call("openbsd", "restart", system)
+            return
     service_stopped = _stop_installed_service(system)
     if owner is not None:
         # Stop ONLY the host process: its served set comes back with it, and any per-profile
