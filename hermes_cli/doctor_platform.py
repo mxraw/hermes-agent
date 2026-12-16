@@ -619,8 +619,16 @@ def _check_openbsd_gateway_crontab(issues: list[str]) -> None:
     from hermes_cli import gateway as gw
     from gateway.status import live_gateway_pid_for_home
 
+    from hermes_cli.gateway_openbsd import rc_d_service_enabled, rc_d_service_installed
+
     _section("Gateway Service")
-    if gw._is_service_installed():
+    if rc_d_service_installed():
+        if rc_d_service_enabled():
+            check_ok("OpenBSD rc.d service enabled")
+        else:
+            check_warn("OpenBSD rc.d service not enabled")
+            issues.append("Enable the gateway service: doas rcctl enable hermes_gateway")
+    elif gw._is_service_installed():
         check_ok("OpenBSD crontab boot entry installed")
     else:
         check_warn("OpenBSD crontab boot entry not installed")

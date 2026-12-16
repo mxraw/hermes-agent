@@ -210,6 +210,9 @@ def _service_installed_for_scope(gw, backend: str | None, system: bool | None = 
         from hermes_constants import is_container
         if is_container():
             return False
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        if rc_d_service_installed():
+            return True
     if backend == "openbsd" and system is True:
         try:
             _username, home, profile = gw._openbsd_scope(True, None)
@@ -238,6 +241,9 @@ def service_enabled(backend: str | None, *, system: bool | None = None) -> bool:
     if backend == "windows":
         return bool(gw._gw_windows().is_installed())
     if backend == "openbsd":
+        from hermes_cli.gateway_openbsd import rc_d_service_enabled, rc_d_service_installed
+        if rc_d_service_installed():
+            return rc_d_service_enabled()
         return _service_installed_for_scope(gw, backend, system)
     return False
 
