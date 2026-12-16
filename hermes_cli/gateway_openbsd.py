@@ -1,6 +1,8 @@
-"""Per-user OpenBSD gateway boot registration via crontab.
+"""OpenBSD gateway boot registration: the packaged rc.d(8) service or crontab.
 
-OpenBSD has no user service manager. ``@reboot`` starts the invoking user's
+When the OpenBSD package's ``hermes_gateway`` rc.d script is installed it is
+the supervisor and lifecycle commands go through rcctl(8). Otherwise OpenBSD
+has no user service manager and ``@reboot`` starts the invoking user's
 gateway. A failed ``crontab -l`` that is not "no crontab" must not be written
 back, or the user's other jobs disappear.
 """
@@ -49,6 +51,11 @@ def rc_d_service_enabled(run: Callable | None = None, timeout: float = CRONTAB_T
 def rc_d_service_running(run: Callable | None = None, timeout: float = CRONTAB_TIMEOUT) -> bool:
     """True when rcctl(8) reports the hermes_gateway service running."""
     return _rcctl_ok(["rcctl", "check", RCD_SERVICE], run, timeout)
+
+
+def rcctl_service_command(verb: str, *, root: bool = False) -> list[str]:
+    """rcctl(8) command for the packaged service, using doas when not root."""
+    return ([] if root else ["doas"]) + ["rcctl", verb, RCD_SERVICE]
 
 
 def cron_marker(hermes_home: str, profile: str) -> str:
