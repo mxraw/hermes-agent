@@ -1384,3 +1384,17 @@ def test_openbsd_desktop_build_skips_without_display(monkeypatch):
     assert source_build._headless_display() is True
     monkeypatch.setenv("DISPLAY", ":0")
     assert source_build._headless_display() is False
+
+
+def test_openbsd_portal_open_refuses_without_display(monkeypatch, capsys):
+    from hermes_cli import portal_cli
+
+    for var in ("DISPLAY", "WAYLAND_DISPLAY", "BROWSER"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(portal_cli.sys, "platform", "openbsd8")
+    monkeypatch.setattr(portal_cli.webbrowser, "open",
+                        lambda *args, **kwargs: pytest.fail("must not launch a browser"))
+    assert portal_cli._cmd_open(None) == 1
+    out = capsys.readouterr().out
+    assert "Could not launch a browser" in out
+    assert portal_cli.SUBSCRIPTION_URL in out
