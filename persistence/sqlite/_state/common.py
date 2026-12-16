@@ -161,13 +161,21 @@ def is_advisory_lock_contention(exc: BaseException) -> bool:
 
 
 def _proc_start_ticks(pid: int):
-    """Kernel start time of *pid* (field 22 of ``/proc/<pid>/stat``; with the PID it identifies a process
-    uniquely).  None off Linux or on any failure — callers must treat None as unknowable and FAIL CLOSED."""
+    """Process start fingerprint: field 22 of ``/proc/<pid>/stat`` on Linux, else psutil's creation
+    time quantized to centiseconds. None when unreadable — callers must treat None as unknowable
+    and FAIL CLOSED."""
     try:
         # comm (field 2) may contain spaces/parens; split after the LAST ')'.
         with open(f"/proc/{pid}/stat", "rb") as fh:
             return int(fh.read().rsplit(b")", 1)[1].split()[19])
     except (OSError, ValueError, IndexError):
+        pass
+    try:
+        import psutil
+        from hermes_cli.process_identity import process_birth
+
+        return round(process_birth(psutil.Process(pid)) * 100)
+    except Exception:
         return None
 
 
