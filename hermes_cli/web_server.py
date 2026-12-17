@@ -44,6 +44,7 @@ from hermes_cli.version_info import get_version_info
 try:
     from fastapi import FastAPI, HTTPException, Request
     from fastapi.middleware.cors import CORSMiddleware
+    from fastapi.middleware.gzip import GZipMiddleware
     from fastapi.responses import JSONResponse
 except ImportError:
     # First try lazy-installing the dashboard extras. Only the user actually
@@ -56,6 +57,7 @@ except ImportError:
             FastAPI, HTTPException, Request,
         )
         from fastapi.middleware.cors import CORSMiddleware
+        from fastapi.middleware.gzip import GZipMiddleware
         from fastapi.responses import JSONResponse
     except Exception:
         raise SystemExit(
@@ -615,6 +617,10 @@ class _LocalOriginCORSMiddleware(CORSMiddleware):
     def is_allowed_origin(self, origin: str) -> bool:
         return _is_trusted_local_origin(origin)
 
+
+# Compress the multi-megabyte Webapp assets and large text responses. Starlette's
+# GZipMiddleware leaves WebSockets and text/event-stream (SSE) untouched.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
 # CORS: the trusted loopback origins only (web_server_boundary.is_trusted_local_origin, the same
 # rule the WebSocket Origin gate applies). allow_origins=["*"] on 0.0.0.0 would let any website
