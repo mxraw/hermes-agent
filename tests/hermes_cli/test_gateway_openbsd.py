@@ -757,6 +757,19 @@ def test_disable_login_service_on_openbsd_keeps_the_gateway_running(monkeypatch)
     assert calls == [("uninstall", False), ("probe", None)]
 
 
+def test_openbsd_disable_login_service_uses_rcctl_when_rc_d_installed(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    calls = []
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gw.subprocess, "run",
+                        lambda command, **kwargs: calls.append(command)
+                        or subprocess.CompletedProcess(command, 0))
+    gw._openbsd_disable_login_service(False)
+    assert calls == [["rcctl", "disable", "hermes_gateway"]]
+
+
 def test_system_restart_stops_the_target_home_gateway(monkeypatch):
     import hermes_constants
     import hermes_cli.gateway as gw
