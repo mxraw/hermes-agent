@@ -5118,12 +5118,15 @@ def _openbsd_scope(system: bool, run_as_user: str | None) -> tuple[str | None, s
 
 
 def _openbsd_disable_login_service(system: bool = False) -> None:
-    """Remove the boot line without stopping a running gateway (``uninstall --keep-running``)."""
-    from hermes_cli.gateway_openbsd import rc_d_service_installed, uninstall_boot_line
+    """Disable boot start without stopping a running gateway (``uninstall --keep-running``)."""
+    from hermes_cli.gateway_openbsd import (
+        RcctlError, rc_d_service_installed, rcctl_service_command, uninstall_boot_line)
 
     if rc_d_service_installed():
-        print("The hermes_gateway rc.d service is provided by the OpenBSD package. "
-              "Run: doas rcctl disable hermes_gateway")
+        command = rcctl_service_command("disable", root=os.geteuid() == 0)
+        result = subprocess.run(command, check=False)
+        if result.returncode != 0:
+            raise RcctlError(f"{' '.join(command)} failed with exit status {result.returncode}")
         return
     if system:
         _openbsd_require_system_root("uninstall")
