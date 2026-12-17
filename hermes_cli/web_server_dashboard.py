@@ -5,6 +5,7 @@ import asyncio
 import logging
 import json
 import os
+import stat
 import threading
 import time
 from contextlib import contextmanager, nullcontext
@@ -13,6 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSock
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette import status
 from starlette._utils import get_route_path
+from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -96,6 +98,25 @@ def _render_active_theme_bootstrap_css() -> str:
 # is served ``no-store`` and always references the current hashes).
 _IMMUTABLE_ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
 _NO_STORE = {"Cache-Control": "no-store, no-cache, must-revalidate"}
+
+
+def _accepts_brotli(headers) -> bool:
+    """Whether the client accepts Brotli (honouring an explicit ``q=0``)."""
+    for part in headers.get("accept-encoding", "").split(","):
+        bits = part.split(";")
+        if bits[0].strip().lower() != "br":
+            continue
+        for param in bits[1:]:
+            key, _, value = param.strip().partition("=")
+            if key.lower() == "q":
+                try:
+                    return float(value) > 0
+                except ValueError:
+                    return False
+        return True
+    return False
+
+
 _HEADLESS_MSG = (
     "Headless backend (hermes serve): web UI disabled — use "
     "`hermes dashboard` for the browser UI."
