@@ -5,6 +5,7 @@ import asyncio
 import logging
 import json
 import os
+import stat
 import threading
 import time
 from contextlib import contextmanager, nullcontext
@@ -14,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette import status
 from starlette._utils import get_route_path
+from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -96,6 +98,25 @@ def _render_active_theme_bootstrap_css() -> str:
 # is served ``no-store`` and always references the current hashes).
 _IMMUTABLE_ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
 _NO_STORE = {"Cache-Control": "no-store, no-cache, must-revalidate"}
+
+
+def _accepts_brotli(headers) -> bool:
+    """Whether the client accepts Brotli (honouring an explicit ``q=0``)."""
+    for part in headers.get("accept-encoding", "").split(","):
+        bits = part.split(";")
+        if bits[0].strip().lower() != "br":
+            continue
+        for param in bits[1:]:
+            key, _, value = param.strip().partition("=")
+            if key.lower() == "q":
+                try:
+                    return float(value) > 0
+                except ValueError:
+                    return False
+        return True
+    return False
+
+
 _HEADLESS_MSG = (
     "Headless backend (hermes serve): web UI disabled — use "
     "`hermes dashboard` for the browser UI."
@@ -277,6 +298,18 @@ def mount_spa(application: FastAPI):
         if not css_path.is_relative_to(dist.resolve()) or not css_path.is_file():
             return JSONResponse({"error": "not found"}, status_code=404)
         prefix = _normalise_prefix(request.headers.get("x-forwarded-prefix"))
+        if not prefix and _accepts_brotli(request.headers):
+            br_path = css_path.with_name(css_path.name + ".br")
+            if br_path.is_file():
+                return FileResponse(
+                    br_path,
+                    media_type="text/css",
+                    headers={
+                        "Cache-Control": _IMMUTABLE_ASSET_CACHE_CONTROL,
+                        "Content-Encoding": "br",
+                        "Vary": "Accept-Encoding",
+                    },
+                )
         css = css_path.read_text(encoding="utf-8-sig")
         if prefix:
             for asset_dir in ("/fonts/", "/fonts-terminal/", "/ds-assets/", "/assets/"):
@@ -290,6 +323,15 @@ def mount_spa(application: FastAPI):
         """StaticFiles that marks hashed bundle assets immutable so reloads skip revalidation."""
 
         async def get_response(self, path: str, scope):
+            if _accepts_brotli(Headers(scope=scope)):
+                br_path, br_stat = self.lookup_path(path + ".br")
+                if br_stat is not None and stat.S_ISREG(br_stat.st_mode):
+                    response = await super().get_response(path + ".br", scope)
+                    if response.status_code == 200:
+                        response.headers["Content-Encoding"] = "br"
+                        response.headers["Vary"] = "Accept-Encoding"
+                        response.headers["Cache-Control"] = _IMMUTABLE_ASSET_CACHE_CONTROL
+                    return response
             response = await super().get_response(path, scope)
             if response.status_code == 200:
                 response.headers["Cache-Control"] = _IMMUTABLE_ASSET_CACHE_CONTROL
