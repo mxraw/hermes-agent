@@ -66,7 +66,7 @@ class FakeHost:
         self.calls.append(cmd)
         out, rc = "", 0
         if cmd[0] == "ps":
-            if cmd[1:3] == ["-A", "-o"]:
+            if cmd[1:3] in (["-A", "-o"], ["-Aww", "-o"]):
                 out = "".join(f"{pid} {shlex.join(argv)}\n" for pid, (_pp, argv) in self.procs.items())
             elif "ppid=" in cmd:
                 pid = int(cmd[-1])
