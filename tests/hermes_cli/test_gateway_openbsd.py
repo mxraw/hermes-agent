@@ -1782,7 +1782,7 @@ def test_openbsd_install_skips_crontab_when_rc_d_installed(monkeypatch, capsys):
     assert "OpenBSD rc.d service already installed" in capsys.readouterr().out
 
 
-def test_openbsd_rc_d_service_recognized_by_status_doctor_and_setup(monkeypatch, capsys):
+def test_openbsd_rc_d_service_recognized_by_status_doctor_and_setup(monkeypatch, capsys, tmp_path):
     import hermes_cli.gateway as gw
     from hermes_cli import doctor_platform, gateway_openbsd, gateway_setup_service
 
@@ -1806,7 +1806,7 @@ def test_openbsd_rc_d_service_recognized_by_status_doctor_and_setup(monkeypatch,
     assert "rcctl" in gw._status_stopped_hints("openbsd", True)[0]
 
     monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
-    monkeypatch.setattr(gw, "get_hermes_home", lambda: Path("/home/raw/.hermes"))
+    monkeypatch.setattr(gw, "get_hermes_home", lambda: tmp_path / ".hermes")
     monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda home: 4321)
     issues = []
     doctor_platform._check_openbsd_gateway_crontab(issues)
