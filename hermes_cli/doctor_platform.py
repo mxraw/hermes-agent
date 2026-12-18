@@ -1035,7 +1035,8 @@ def _repair_command_link(
 def _is_openbsd_package_layout(project_root: Path) -> bool:
     """True when the running code is the installed site-packages tree, not a checkout/test fixture."""
     try:
-        return Path(__file__).resolve().parent.parent == Path(project_root).resolve()
+        package_root = Path(__file__).resolve().parent.parent
+        return package_root == Path(project_root).resolve() and package_root.name == "site-packages"
     except OSError:
         return False
 
