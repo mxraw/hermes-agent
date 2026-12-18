@@ -1629,6 +1629,19 @@ class TestStagedRuntimeVenv:
         assert "OpenBSD package install" in out
         assert "Not in virtual environment" not in out
 
+    def test_openbsd_package_layout_requires_site_packages(self, monkeypatch, tmp_path):
+        source = tmp_path / "checkout" / "hermes_cli" / "doctor_platform.py"
+        source.parent.mkdir(parents=True)
+        source.write_text("")
+        monkeypatch.setattr(doctor_platform, "__file__", str(source))
+        assert not doctor_platform._is_openbsd_package_layout(tmp_path / "checkout")
+
+        installed = tmp_path / "site-packages" / "hermes_cli" / "doctor_platform.py"
+        installed.parent.mkdir(parents=True)
+        installed.write_text("")
+        monkeypatch.setattr(doctor_platform, "__file__", str(installed))
+        assert doctor_platform._is_openbsd_package_layout(tmp_path / "site-packages")
+
 def test_run_doctor_reports_shadowed_lightpanda_engine(monkeypatch, tmp_path):
     helper = TestDoctorMemoryProviderSection()
 
