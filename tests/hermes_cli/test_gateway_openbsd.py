@@ -1159,14 +1159,17 @@ def test_wizard_install_service_handles_openbsd(monkeypatch):
     from hermes_cli import gateway_setup_wizard as wizard
 
     calls = []
+    prompts = []
     monkeypatch.setattr(wizard, "_gw", lambda: gw)
     monkeypatch.setattr(gw, "is_wsl", lambda: False)
-    monkeypatch.setattr(gw, "prompt_yes_no", lambda *args: True)
+    monkeypatch.setattr(gw, "prompt_yes_no", lambda question, *args: prompts.append(question) or True)
     monkeypatch.setattr(gw, "_install_openbsd_from_cli",
                         lambda **kwargs: calls.append(("install", kwargs)))
     monkeypatch.setattr(gw, "_setup_service_action",
                         lambda *args, **kwargs: calls.append(("start", args, kwargs)))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
     wizard._wizard_install_service("openbsd")
+    assert "as an OpenBSD rc.d service?" in prompts[1]
     assert calls == [
         ("install", {"system": False, "start_now": False, "start_on_login": True}),
         ("start", ("start",), {"failed_label": "Start failed", "system": False}),
