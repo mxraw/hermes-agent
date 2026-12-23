@@ -1659,6 +1659,10 @@ def _gateway_list() -> None:
                 parts.append(f"PID {pid}")
             elif named_profile_served_by_running_multiplexer(prof.name):
                 parts.append("served by the default multiplexer")
+            elif prof.name == "default":
+                from hermes_cli.profiles import _openbsd_rc_d_gateway_running
+                if _openbsd_rc_d_gateway_running():
+                    parts.append("supervised by OpenBSD rc.d")
         else:
             parts.append("not running")
         print(" — ".join(parts))
