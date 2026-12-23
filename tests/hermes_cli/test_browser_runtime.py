@@ -145,3 +145,10 @@ def test_termux_hint_never_mentions_npm(homes, monkeypatch):
     monkeypatch.setattr(runtime, "is_termux", lambda: True)
     hint = browser_runtime.chromium_missing_hint()
     assert "pkg install" in hint and "npm" not in hint and "npx" not in hint
+
+
+def test_system_package_hint_avoids_pm_install(homes, monkeypatch):
+    monkeypatch.setattr(browser_runtime, "_system_package_managed", lambda: True)
+    hint = browser_runtime.chromium_missing_hint()
+    assert "hermes pm install" not in hint
+    assert "system package" in hint and "browser.executable_path" in hint
