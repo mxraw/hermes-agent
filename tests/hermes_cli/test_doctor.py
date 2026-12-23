@@ -923,6 +923,29 @@ def test_doctor_fix_does_not_claim_success_without_published_binary(monkeypatch,
     assert "hermes pm install chromium" in out
 
 
+def test_doctor_fix_skips_pm_when_system_package_owns_dependencies(monkeypatch, tmp_path):
+    from hermes_cli import doctor_tools
+    import pm
+    _doctor_env_for_browser(monkeypatch, tmp_path)
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("pm.ensure must not run for a system-package install")
+
+    monkeypatch.setattr("hermes_cli.browser_runtime.chromium_executable", lambda **_kw: None)
+    monkeypatch.setattr("hermes_cli.doctor_tools._is_termux", lambda: False)
+    monkeypatch.setattr("hermes_cli.browser_runtime._system_package_managed", lambda: True)
+    monkeypatch.setattr(pm, "ensure", unexpected)
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        doctor_tools._check_chromium(True)
+    out = buf.getvalue()
+
+    assert "Chromium not installed" in out
+    assert "system package" in out
+    assert "hermes pm install chromium" not in out
+
+
 def test_doctor_fix_reports_pm_install_failure(monkeypatch, tmp_path):
     from hermes_cli import doctor_tools
     import pm
