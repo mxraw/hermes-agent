@@ -1669,6 +1669,7 @@ def test_openbsd_rc_d_service_helpers(tmp_path):
 
     class Result:
         returncode = 0
+        stdout = "sshd\nhermes_gateway\n"
 
     def run(args, **kwargs):
         calls.append(args)
@@ -1676,7 +1677,7 @@ def test_openbsd_rc_d_service_helpers(tmp_path):
 
     assert gateway_openbsd.rc_d_service_enabled(run=run) is True
     assert gateway_openbsd.rc_d_service_running(run=run) is True
-    assert calls == [["rcctl", "get", "hermes_gateway", "status"],
+    assert calls == [["rcctl", "ls", "on"],
                      ["rcctl", "check", "hermes_gateway"]]
     assert gateway_openbsd.rcctl_service_command("start", root=True) == [
         "rcctl", "start", "hermes_gateway"]
@@ -1911,3 +1912,13 @@ def test_runtime_start_uses_rc_d_service(monkeypatch, tmp_path):
     existing = service.ExistingService("openbsd", (), False, home=home)
     service.start_existing_gateway_service(existing, deadline=0.0)
     assert calls == [("start", None)]
+
+
+def test_rc_d_service_enabled_requires_service_in_enabled_list():
+    from hermes_cli import gateway_openbsd
+
+    class Result:
+        returncode = 0
+        stdout = "sshd\n"
+
+    assert gateway_openbsd.rc_d_service_enabled(run=lambda args, **kwargs: Result()) is False
