@@ -5780,7 +5780,12 @@ def _cmd_status(args):
         _print_served_ingress_urls()
     else:
         pids = list(snapshot.gateway_pids)
-        if pids and report_incompatible_owner(pids):
+        if snapshot.manager == "OpenBSD rc.d" and snapshot.service_running:
+            print("✓ Gateway is running (supervised by OpenBSD rc.d)")
+            _print_service_runtime_health(snapshot)
+            _print_multiplex_standalone_reason()
+            _print_served_ingress_urls()
+        elif pids and report_incompatible_owner(pids):
             pass  # an older Hermes's gateway: alive, but every client of this version refuses it
         elif pids:
             print(f"✓ Gateway is running (PID: {', '.join(map(str, pids))})")

@@ -1933,6 +1933,33 @@ def test_openbsd_rc_d_status_skips_caller_runtime_health(monkeypatch, capsys):
     assert "Recent gateway health" not in out
 
 
+def test_openbsd_rc_d_status_reports_supervision_even_with_service_pid(monkeypatch, capsys):
+    import hermes_cli.gateway as gw
+    from types import SimpleNamespace
+
+    snapshot = SimpleNamespace(
+        manager="OpenBSD rc.d", service_installed=True, service_running=True,
+        gateway_pids=[4321], running=True, service_scope="system",
+    )
+    monkeypatch.setattr(gw, "get_gateway_runtime_snapshot", lambda **kwargs: snapshot)
+    monkeypatch.setattr("hermes_cli.gateway_profile_lifecycle.print_parked_status", lambda: False)
+    monkeypatch.setattr("hermes_cli.profiles.get_active_profile_name", lambda: "default")
+    monkeypatch.setattr(gw, "named_profile_served_by_running_multiplexer", lambda: False)
+    monkeypatch.setattr(gw, "_installed_service_kind_for", lambda fn: None)
+    monkeypatch.setattr(gw, "_print_multiplex_standalone_reason", lambda: None)
+    monkeypatch.setattr(gw, "_print_served_ingress_urls", lambda *args, **kwargs: None)
+    monkeypatch.setattr(gw, "_print_duplicate_credential_warnings", lambda: None)
+    monkeypatch.setattr(gw, "_print_other_profiles_gateway_status", lambda: None)
+    monkeypatch.setattr("hermes_cli.gateway_status_notes.print_standalone_by_config", lambda: None)
+    monkeypatch.setattr("hermes_cli.gateway_service_owner.adopted_foreign_service_account", lambda: None)
+    monkeypatch.setattr(gw, "_runtime_health_lines",
+                        lambda: pytest.fail("rc.d service status must not read the caller's state"))
+    gw._cmd_status(SimpleNamespace(deep=False, full=False, system=False))
+    out = capsys.readouterr().out
+    assert "Gateway is running (supervised by OpenBSD rc.d)" in out
+    assert "PID:" not in out
+
+
 def test_openbsd_doctor_reports_rc_d_service_running(monkeypatch, capsys, tmp_path):
     from hermes_cli import doctor_platform, gateway_openbsd
 
