@@ -57,6 +57,15 @@ def _pm_has_no_chromium() -> bool:
     return pm.get_package("chromium").missing_reason(pm.current_target()) is not None
 
 
+def _system_package_managed() -> bool:
+    """True when a system package owns this install's dependencies."""
+    try:
+        from pm.package_admission import system_package
+    except ImportError:
+        return False
+    return system_package() is not None
+
+
 def _system_executable() -> str | None:
     from hermes_platform.resolver import locate_command
 
@@ -97,4 +106,7 @@ def chromium_missing_hint() -> str:
     if _pm_has_no_chromium():
         return ("No Chromium found: pm builds none for this platform. Install your distribution's "
                 "chromium package, or set browser.executable_path.")
+    if _system_package_managed():
+        return ("No Chromium found: this install's dependencies are owned by a system package. "
+                "Install your distribution's chromium package, or set browser.executable_path.")
     return "Chromium is not installed: run `hermes pm install chromium`."
