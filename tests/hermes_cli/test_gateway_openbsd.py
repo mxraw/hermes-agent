@@ -2202,3 +2202,32 @@ def test_openbsd_rc_d_stop_reports_service_name(monkeypatch, capsys):
     assert "✓ Stopped hermes_gateway service" in capsys.readouterr().out
     gw._cmd_stop(SimpleNamespace(all=False, system=True))
     assert "✓ Stopped hermes_gateway service" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_openbsd_rc_d_running_status_hints_disabled_boot(monkeypatch, capsys, enabled):
+    import hermes_cli.gateway as gw
+    from types import SimpleNamespace
+
+    snapshot = SimpleNamespace(
+        manager="OpenBSD rc.d", service_installed=True, service_running=True,
+        gateway_pids=[], running=True, service_scope="system",
+    )
+    monkeypatch.setattr(gw, "get_gateway_runtime_snapshot", lambda **kwargs: snapshot)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_enabled", lambda *a, **k: enabled)
+    monkeypatch.setattr("hermes_cli.gateway_profile_lifecycle.print_parked_status", lambda: False)
+    monkeypatch.setattr("hermes_cli.profiles.get_active_profile_name", lambda: "default")
+    monkeypatch.setattr(gw, "named_profile_served_by_running_multiplexer", lambda: False)
+    monkeypatch.setattr(gw, "_installed_service_kind_for", lambda fn: None)
+    monkeypatch.setattr(gw, "_print_multiplex_standalone_reason", lambda: None)
+    monkeypatch.setattr(gw, "_print_served_ingress_urls", lambda *args, **kwargs: None)
+    monkeypatch.setattr(gw, "_print_duplicate_credential_warnings", lambda: None)
+    monkeypatch.setattr(gw, "_print_other_profiles_gateway_status", lambda: None)
+    monkeypatch.setattr("hermes_cli.gateway_status_notes.print_standalone_by_config", lambda: None)
+    monkeypatch.setattr("hermes_cli.gateway_service_owner.adopted_foreign_service_account", lambda: None)
+    monkeypatch.setattr(gw, "_print_service_runtime_health", lambda *args, **kwargs: None)
+    gw._cmd_status(SimpleNamespace(deep=False, full=False, system=False))
+    out = capsys.readouterr().out
+    assert ("not enabled at boot" in out) is (not enabled)
+    assert ("doas rcctl enable hermes_gateway" in out) is (not enabled)

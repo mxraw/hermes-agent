@@ -5792,6 +5792,11 @@ def _cmd_status(args):
         pids = list(snapshot.gateway_pids)
         if snapshot.manager == "OpenBSD rc.d" and snapshot.service_running:
             print("✓ Gateway is running (supervised by OpenBSD rc.d)")
+            if is_openbsd():
+                from hermes_cli.gateway_openbsd import rc_d_service_enabled
+                if not rc_d_service_enabled():
+                    print("⚠ OpenBSD rc.d service is not enabled at boot")
+                    print("  doas rcctl enable hermes_gateway")
             _print_service_runtime_health(snapshot)
             _print_multiplex_standalone_reason()
             _print_served_ingress_urls()
