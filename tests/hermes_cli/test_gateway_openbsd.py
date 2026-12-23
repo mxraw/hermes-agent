@@ -2161,9 +2161,29 @@ def test_gateway_list_shows_rc_d_supervision(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(profiles, "list_profiles", lambda: [fake])
     monkeypatch.setattr(profiles, "get_active_profile_name", lambda: "default")
     monkeypatch.setattr(profiles, "_openbsd_rc_d_gateway_running", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_enabled", lambda *a, **k: True)
     monkeypatch.setattr("gateway.status.get_running_pid", lambda *args, **kwargs: None)
     gw._gateway_list()
     assert "supervised by OpenBSD rc.d" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("pid,enabled", [(None, True), (4321, True), (None, False)])
+def test_gateway_list_reports_rc_d_boot_state(monkeypatch, capsys, tmp_path, pid, enabled):
+    from types import SimpleNamespace
+    import hermes_cli.gateway as gw
+    from hermes_cli import profiles
+
+    fake = SimpleNamespace(name="default", path=tmp_path, gateway_running=True)
+    monkeypatch.setattr(profiles, "list_profiles", lambda: [fake])
+    monkeypatch.setattr(profiles, "get_active_profile_name", lambda: "default")
+    monkeypatch.setattr(profiles, "_openbsd_rc_d_gateway_running", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_enabled", lambda *a, **k: enabled)
+    monkeypatch.setattr("gateway.status.get_running_pid", lambda *args, **kwargs: pid)
+    gw._gateway_list()
+    out = capsys.readouterr().out
+    assert "supervised by OpenBSD rc.d" in out
+    assert ("PID 4321" in out) is (pid is not None)
+    assert ("disabled at boot" in out) is (not enabled)
 
 
 def test_openbsd_rc_d_gateway_marks_default_profile_running(monkeypatch, tmp_path):
