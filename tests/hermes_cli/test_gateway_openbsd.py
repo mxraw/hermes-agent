@@ -367,6 +367,7 @@ def test_runtime_discovery_finds_the_openbsd_crontab_service(monkeypatch, tmp_pa
     from hermes_cli import gateway_runtime_service as service
 
     home = (tmp_path / ".hermes").resolve()
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: False)
     monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile",
                         lambda target, timeout=None: "default")
     monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda target: 4321)
@@ -387,6 +388,7 @@ def test_runtime_discovery_bounds_the_crontab_read(monkeypatch, tmp_path):
         seen["timeout"] = timeout
         return "default"
 
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: False)
     monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", fake_profile)
     monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda *args, **kwargs: None)
     service._openbsd((tmp_path / ".hermes").resolve(), deadline=time.monotonic() + 10)
@@ -400,6 +402,7 @@ def test_runtime_discovery_treats_a_missing_crontab_binary_as_unmanaged(monkeypa
     def missing(target, timeout=None):
         raise FileNotFoundError("crontab")
 
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: False)
     monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", missing)
     assert service._openbsd((tmp_path / ".hermes").resolve(), deadline=time.monotonic() + 5) is None
 
@@ -412,6 +415,7 @@ def test_runtime_discovery_reports_a_crontab_read_failure(monkeypatch, tmp_path)
     def fail(target, timeout=None):
         raise CrontabReadError("crontab: permission denied")
 
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: False)
     monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", fail)
     with pytest.raises(service.RuntimeStartError) as caught:
         service._openbsd((tmp_path / ".hermes").resolve(), deadline=time.monotonic() + 5)
@@ -430,6 +434,7 @@ def test_runtime_start_targets_the_openbsd_service_home(monkeypatch, tmp_path, c
                         lambda target: calls.append(("home", target)) or "token")
     monkeypatch.setattr(hermes_constants, "reset_hermes_home_override",
                         lambda token: calls.append(("reset", token)))
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: False)
     monkeypatch.setattr(gw, "_openbsd_start_gateway", lambda **kwargs: calls.append(("start", kwargs)))
     existing = service.ExistingService("openbsd", (), False, home=home)
     service.start_existing_gateway_service(existing, deadline=0.0)
@@ -1877,3 +1882,32 @@ def test_openbsd_doctor_reports_rc_d_service_running(monkeypatch, capsys, tmp_pa
     assert "OpenBSD rc.d service enabled" in out
     assert "Gateway running" in out
     assert issues == []
+
+
+def test_runtime_discovery_uses_rc_d_service(monkeypatch, tmp_path):
+    import time
+    from hermes_cli import gateway_runtime_service as service
+
+    home = (tmp_path / ".hermes").resolve()
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_running", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile",
+                        lambda *args, **kwargs: pytest.fail("rc.d service must not read crontab"))
+    found = service._openbsd(home, deadline=time.monotonic() + 10)
+    assert found is not None
+    assert found.backend == "openbsd"
+    assert found.running is True
+    assert found.home == home
+
+
+def test_runtime_start_uses_rc_d_service(monkeypatch, tmp_path):
+    from hermes_cli import gateway as gw
+    from hermes_cli import gateway_runtime_service as service
+
+    home = (tmp_path / ".hermes").resolve()
+    calls = []
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
+    monkeypatch.setattr(gw, "_openbsd_service_call", lambda verb, system: calls.append((verb, system)))
+    existing = service.ExistingService("openbsd", (), False, home=home)
+    service.start_existing_gateway_service(existing, deadline=0.0)
+    assert calls == [("start", None)]
