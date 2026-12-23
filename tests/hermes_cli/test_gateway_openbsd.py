@@ -2017,6 +2017,20 @@ def test_rc_d_service_home_defaults_to_packaged_home_and_rc_conf_override(tmp_pa
     assert gateway_openbsd.rc_d_service_home() == gateway_openbsd.RCD_DEFAULT_HOME
 
 
+def test_rc_d_service_user_defaults_and_rc_conf_override(tmp_path, monkeypatch):
+    from hermes_cli import gateway_openbsd
+
+    rc_conf = tmp_path / "rc.conf"
+    rc_conf_local = tmp_path / "rc.conf.local"
+    monkeypatch.setattr(gateway_openbsd, "_RC_CONF_PATHS", (rc_conf, rc_conf_local))
+    assert gateway_openbsd.rc_d_service_user() == gateway_openbsd.RCD_DEFAULT_USER
+    rc_conf.write_text('hermes_gateway_user="first"\n')
+    rc_conf_local.write_text("hermes_gateway_user = 'second'  # override\n")
+    assert gateway_openbsd.rc_d_service_user() == "second"
+    rc_conf_local.write_text("hermes_gateway_user=\n")
+    assert gateway_openbsd.rc_d_service_user() == gateway_openbsd.RCD_DEFAULT_USER
+
+
 def test_openbsd_rc_d_stopped_status_skips_caller_runtime_health(monkeypatch, capsys):
     import hermes_cli.gateway as gw
     from types import SimpleNamespace
