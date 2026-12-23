@@ -414,7 +414,7 @@ def start_existing_gateway_service(service: ExistingService, *, deadline: float)
         from hermes_constants import reset_hermes_home_override, set_hermes_home_override
         if rc_d_service_installed():
             try:
-                gw._openbsd_service_call("start", None)
+                gw._openbsd_service_call("start", None, announce=False)
             except (OSError, RuntimeError) as exc:
                 raise RuntimeStartError("service_start_failed", detail=str(exc)) from exc
             return
