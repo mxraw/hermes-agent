@@ -20,6 +20,7 @@ CRONTAB_TIMEOUT = 15.0
 RCD_SERVICE = "hermes_gateway"
 RCD_SCRIPT = Path("/etc/rc.d") / RCD_SERVICE
 RCD_DEFAULT_HOME = Path("/var/hermes/.hermes")
+RCD_DEFAULT_USER = "_hermes"
 _RC_CONF_PATHS = (Path("/etc/rc.conf"), Path("/etc/rc.conf.local"))
 
 
@@ -65,9 +66,8 @@ def rc_d_service_running(run: Callable | None = None, timeout: float = CRONTAB_T
     return _rcctl_ok(["rcctl", "check", RCD_SERVICE], run, timeout)
 
 
-def rc_d_service_home() -> Path:
-    """HERMES_HOME served by the packaged rc.d(8) service."""
-    home = RCD_DEFAULT_HOME
+def _rc_conf_value(key: str, default: str) -> str:
+    value = default
     for path in _RC_CONF_PATHS:
         try:
             lines = path.read_text().splitlines()
@@ -75,11 +75,21 @@ def rc_d_service_home() -> Path:
             continue
         for line in lines:
             line = line.split("#", 1)[0].strip()
-            key, sep, value = line.partition("=")
-            if sep and key.strip() == "hermes_gateway_execdir":
-                value = value.strip().strip("'\"")
-                home = Path(value) if value else RCD_DEFAULT_HOME
-    return home
+            name, sep, raw = line.partition("=")
+            if sep and name.strip() == key:
+                raw = raw.strip().strip("'\"")
+                value = raw or default
+    return value
+
+
+def rc_d_service_home() -> Path:
+    """HERMES_HOME served by the packaged rc.d(8) service."""
+    return Path(_rc_conf_value("hermes_gateway_execdir", str(RCD_DEFAULT_HOME)))
+
+
+def rc_d_service_user() -> str:
+    """Account the packaged rc.d(8) service runs as."""
+    return _rc_conf_value("hermes_gateway_user", RCD_DEFAULT_USER)
 
 
 def rcctl_service_command(verb: str, *, root: bool = False) -> list[str]:

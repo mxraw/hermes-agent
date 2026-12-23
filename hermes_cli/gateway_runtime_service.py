@@ -331,16 +331,18 @@ def _openbsd(home: Path, deadline: float) -> ExistingService | None:
         boot_line_profile,
         rc_d_service_home,
         rc_d_service_installed,
+        rc_d_service_user,
         rc_d_service_running,
     )
     home = Path(home).resolve()
     if rc_d_service_installed():
         service_home = rc_d_service_home()
         if home != service_home.resolve():
+            user = rc_d_service_user()
             raise RuntimeStartError(
                 "profile_runs_elsewhere",
-                detail=f"OpenBSD rc.d service serves {service_home}; "
-                       f"run as the service user with HERMES_HOME={service_home}",
+                detail=f"OpenBSD rc.d service serves {service_home} as service user {user}; "
+                       f"run as {user} with HERMES_HOME={service_home}",
             )
         return ExistingService("openbsd", (), rc_d_service_running(), home=home)
     try:
