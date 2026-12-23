@@ -1859,3 +1859,21 @@ def test_openbsd_rc_d_status_skips_caller_runtime_health(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "Gateway is running (supervised by OpenBSD rc.d)" in out
     assert "Recent gateway health" not in out
+
+
+def test_openbsd_doctor_reports_rc_d_service_running(monkeypatch, capsys, tmp_path):
+    from hermes_cli import doctor_platform, gateway_openbsd
+
+    monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_enabled", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_running", lambda *args, **kwargs: True)
+    monkeypatch.setattr("hermes_cli.gateway.get_hermes_home", lambda: tmp_path / ".hermes")
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda home: None)
+    issues = []
+    doctor_platform._check_openbsd_gateway_crontab(issues)
+    out = capsys.readouterr().out
+    assert "OpenBSD rc.d service enabled" in out
+    assert "Gateway running" in out
+    assert issues == []
