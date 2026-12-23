@@ -619,10 +619,15 @@ def _check_openbsd_gateway_crontab(issues: list[str]) -> None:
     from hermes_cli import gateway as gw
     from gateway.status import live_gateway_pid_for_home
 
-    from hermes_cli.gateway_openbsd import rc_d_service_enabled, rc_d_service_installed
+    from hermes_cli.gateway_openbsd import (
+        rc_d_service_enabled,
+        rc_d_service_installed,
+        rc_d_service_running,
+    )
 
     _section("Gateway Service")
-    if rc_d_service_installed():
+    rc_d_installed = rc_d_service_installed()
+    if rc_d_installed:
         if rc_d_service_enabled():
             check_ok("OpenBSD rc.d service enabled")
         else:
@@ -634,11 +639,16 @@ def _check_openbsd_gateway_crontab(issues: list[str]) -> None:
         check_warn("OpenBSD crontab boot entry not installed")
         issues.append("Install the gateway boot entry: hermes gateway install")
     home = gw.get_hermes_home()
-    if live_gateway_pid_for_home(home) is not None:
+    if rc_d_installed and rc_d_service_running():
+        check_ok("Gateway running")
+    elif live_gateway_pid_for_home(home) is not None:
         check_ok("Gateway running")
     else:
         check_warn("Gateway not running")
-        issues.append("Start the gateway: hermes gateway start")
+        issues.append(
+            "Start the gateway: doas rcctl start hermes_gateway"
+            if rc_d_installed else "Start the gateway: hermes gateway start"
+        )
 
 
 @doctor_check()
