@@ -19,6 +19,7 @@ CRON_PATH = "/usr/local/bin:/usr/bin:/bin"
 CRONTAB_TIMEOUT = 15.0
 RCD_SERVICE = "hermes_gateway"
 RCD_SCRIPT = Path("/etc/rc.d") / RCD_SERVICE
+_RC_CONF_PATHS = (Path("/etc/rc.conf"), Path("/etc/rc.conf.local"))
 
 
 class CrontabReadError(RuntimeError):
@@ -61,6 +62,33 @@ def rc_d_service_enabled(run: Callable | None = None, timeout: float = CRONTAB_T
 def rc_d_service_running(run: Callable | None = None, timeout: float = CRONTAB_TIMEOUT) -> bool:
     """True when rcctl(8) reports the hermes_gateway service running."""
     return _rcctl_ok(["rcctl", "check", RCD_SERVICE], run, timeout)
+
+
+def rc_d_service_home(run: Callable | None = None, timeout: float = CRONTAB_TIMEOUT) -> Path | None:
+    """HERMES_HOME served by the packaged rc.d(8) service, when it can be determined."""
+    import pwd
+    runner = run or subprocess.run
+    home = None
+    try:
+        result = runner(["rcctl", "get", RCD_SERVICE, "user"], capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", timeout=timeout, check=False)
+        user = (result.stdout or "").strip()
+        if result.returncode == 0 and user:
+            home = Path(pwd.getpwnam(user).pw_dir) / ".hermes"
+    except (KeyError, OSError, subprocess.SubprocessError):
+        pass
+    for path in _RC_CONF_PATHS:
+        try:
+            lines = path.read_text().splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            line = line.split("#", 1)[0].strip()
+            if line.startswith("hermes_gateway_execdir="):
+                value = line.split("=", 1)[1].strip().strip("'\"")
+                if value:
+                    home = Path(value)
+    return home
 
 
 def rcctl_service_command(verb: str, *, root: bool = False) -> list[str]:

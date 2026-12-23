@@ -595,6 +595,24 @@ def test_bsd_python_reaches_the_unmanaged_start(tmp_path, monkeypatch, platform)
     assert spawned == [home.resolve()]
 
 
+def test_openbsd_rc_d_ensure_refuses_home_served_by_service_account(tmp_path, monkeypatch):
+    from hermes_cli import gateway_runtime as runtime, gateway_runtime_service as service
+
+    home = tmp_path / "profile"
+    home.mkdir(mode=0o700)
+    service_home = tmp_path / "service-home"
+    monkeypatch.setattr(service.sys, "platform", "openbsd8")
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_home", lambda *a, **k: service_home)
+    monkeypatch.setattr(service, "_run", lambda *a, **k: pytest.fail("must not start another account's service"))
+    monkeypatch.setattr(runtime, "discover_gateway_endpoint", lambda *a, **k: runtime.GatewayDiscovery("absent"))
+    result = runtime.ensure_gateway_runtime(home, timeout=0.3)
+    assert result.state == "inaccessible"
+    assert result.reason_code == "profile_runs_elsewhere"
+    assert str(service_home) in (result.detail or "")
+
+
 def test_s6_runtime_ensure_starts_the_registered_gateway_slot(tmp_path, monkeypatch):
     """A Docker TUI client starts its s6 gateway instead of probing systemd."""
     from hermes_cli import gateway_runtime_service as service
