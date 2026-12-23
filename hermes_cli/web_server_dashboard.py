@@ -349,7 +349,12 @@ def mount_spa(application: FastAPI):
                 for quote in ("", '"', "'"):
                     css = css.replace(f"url({quote}{asset_dir}", f"url({quote}{prefix}{asset_dir}")
         return Response(
-            content=css, media_type="text/css", headers={"Cache-Control": _IMMUTABLE_ASSET_CACHE_CONTROL}
+            content=css,
+            media_type="text/css",
+            headers={
+                "Cache-Control": _IMMUTABLE_ASSET_CACHE_CONTROL,
+                "Vary": "Accept-Encoding",
+            },
         )
 
     class _ImmutableAssetFiles(StaticFiles):

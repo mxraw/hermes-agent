@@ -78,3 +78,30 @@ def test_gzip_middleware_skips_already_compressed_content_types():
     compressed = client.get("/text", headers={"Accept-Encoding": "gzip"})
     assert compressed.status_code == 200
     assert compressed.headers.get("content-encoding") == "gzip"
+
+
+def test_serve_css_sets_vary_for_identity_and_sidecar(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from hermes_cli.web_server_dashboard import mount_spa
+
+    dist = tmp_path / "web_dist"
+    assets = dist / "assets"
+    assets.mkdir(parents=True)
+    (dist / "index.html").write_text("<html><head></head><body>SPA</body></html>")
+    (assets / "index-abc.css").write_text("body{color:red}")
+    (assets / "index-abc.css.br").write_bytes(b"br")
+
+    monkeypatch.delenv("HERMES_SERVE_HEADLESS", raising=False)
+    app = FastAPI()
+    app.state.web_dist = dist
+    mount_spa(app)
+    client = TestClient(app)
+
+    plain = client.get("/assets/index-abc.css", headers={"Accept-Encoding": "identity"})
+    assert plain.status_code == 200
+    assert plain.headers["vary"] == "Accept-Encoding"
+
+    compressed = client.get("/assets/index-abc.css", headers={"Accept-Encoding": "br"})
+    assert compressed.status_code == 200
+    assert compressed.headers["content-encoding"] == "br"
+    assert compressed.headers["vary"] == "Accept-Encoding"
