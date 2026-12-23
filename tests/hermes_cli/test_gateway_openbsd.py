@@ -1300,6 +1300,21 @@ def test_stopped_hints_only_offer_install_when_no_boot_line_exists():
     assert any("gateway install" in line for line in missing)
 
 
+def test_stopped_hints_offer_rcctl_enable_when_rc_d_service_disabled(monkeypatch):
+    from hermes_cli import gateway_openbsd
+    import hermes_cli.gateway as gw
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_enabled", lambda *args, **kwargs: False)
+    hints = gw._status_stopped_hints("openbsd", True)
+    assert any("rcctl enable hermes_gateway" in line for line in hints)
+    assert any("rcctl start hermes_gateway" in line for line in hints)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_enabled", lambda *args, **kwargs: True)
+    hints = gw._status_stopped_hints("openbsd", True)
+    assert not any("rcctl enable" in line for line in hints)
+    assert any("rcctl start hermes_gateway" in line for line in hints)
+
+
 def test_runtime_snapshot_reports_openbsd_crontab_service(monkeypatch):
     import hermes_cli.gateway as gw
 
