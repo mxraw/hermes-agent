@@ -1933,19 +1933,16 @@ def test_openbsd_rc_d_status_skips_caller_runtime_health(monkeypatch, capsys):
     assert "Recent gateway health" not in out
 
 
-def test_rc_d_service_home_uses_service_account_and_rc_conf_override(tmp_path, monkeypatch):
-    from types import SimpleNamespace
+def test_rc_d_service_home_defaults_to_packaged_home_and_rc_conf_override(tmp_path, monkeypatch):
     from hermes_cli import gateway_openbsd
 
     rc_conf = tmp_path / "rc.conf"
     rc_conf_local = tmp_path / "rc.conf.local"
     monkeypatch.setattr(gateway_openbsd, "_RC_CONF_PATHS", (rc_conf, rc_conf_local))
-    monkeypatch.setattr("pwd.getpwnam", lambda name: SimpleNamespace(pw_dir="/home/service"))
-    run = lambda args, **kwargs: SimpleNamespace(returncode=0, stdout="_hermes\n")
-    assert gateway_openbsd.rc_d_service_home(run=run) == Path("/home/service/.hermes")
+    assert gateway_openbsd.rc_d_service_home() == Path("/var/hermes/.hermes")
     rc_conf.write_text('hermes_gateway_execdir="/first"\n')
     rc_conf_local.write_text("hermes_gateway_execdir='/second'\n")
-    assert gateway_openbsd.rc_d_service_home(run=run) == Path("/second")
+    assert gateway_openbsd.rc_d_service_home() == Path("/second")
 
 
 def test_openbsd_rc_d_stopped_status_skips_caller_runtime_health(monkeypatch, capsys):
