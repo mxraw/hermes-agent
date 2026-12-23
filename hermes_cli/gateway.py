@@ -5813,7 +5813,7 @@ def _cmd_status(args):
             _print_served_ingress_urls()
         else:
             print("✗ Gateway is not running")
-            _print_runtime_health()
+            _print_service_runtime_health(snapshot)
             print()
             print("To start:")
             print("  hermes gateway run      # Run in foreground")
