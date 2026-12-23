@@ -5255,11 +5255,22 @@ def _openbsd_gateway_command_for(hermes_home: str) -> list[str]:
 def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None,
                               start_now: bool = False, start_on_login: bool = True) -> None:
     from hermes_cli.gateway_openbsd import (
-        boot_line_installed, install_boot_line, rc_d_service_installed,
-        system_boot_command, uninstall_boot_line)
+        RcctlError, boot_line_installed, install_boot_line, rc_d_service_enabled,
+        rc_d_service_installed, rcctl_service_command, system_boot_command,
+        uninstall_boot_line)
 
     if rc_d_service_installed():
         print("✓ OpenBSD rc.d service already installed")
+        if start_on_login:
+            if not rc_d_service_enabled():
+                command = rcctl_service_command("enable", root=os.geteuid() == 0)
+                result = subprocess.run(command, check=False)
+                if result.returncode != 0:
+                    raise RcctlError(f"{' '.join(command)} failed with exit status {result.returncode}")
+                print("✓ Enabled OpenBSD rc.d service")
+        elif rc_d_service_enabled():
+            _openbsd_disable_login_service(system)
+            print("✓ Disabled OpenBSD rc.d service")
         if start_now:
             _openbsd_service_call("start", system)
         return
