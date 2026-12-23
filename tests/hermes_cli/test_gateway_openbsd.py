@@ -1724,12 +1724,14 @@ def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch, capsys):
 
     monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
     calls = []
+    kwargs_seen = []
 
     class Result:
         returncode = 0
 
     def run(args, **kwargs):
         calls.append(args)
+        kwargs_seen.append(kwargs)
         return Result()
 
     monkeypatch.setattr(gw.subprocess, "run", run)
@@ -1744,6 +1746,7 @@ def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch, capsys):
 
     gw._openbsd_service_call("start", False, announce=False)
     assert capsys.readouterr().out == ""
+    assert kwargs_seen[-1].get("capture_output") is True
 
     monkeypatch.setattr(gw.os, "geteuid", lambda: 1000)
     gw._openbsd_service_call("stop", False)

@@ -5159,7 +5159,7 @@ def _openbsd_service_call(verb: str, system: bool | None, announce: bool = True)
             return False
         if verb in ("start", "stop", "restart"):
             command = rcctl_service_command(verb, root=os.geteuid() == 0)
-            result = subprocess.run(command, check=False)
+            result = subprocess.run(command, check=False, capture_output=not announce)
             if result.returncode != 0:
                 raise RcctlError(f"{' '.join(command)} failed with exit status {result.returncode}")
             if announce and verb == "start":
