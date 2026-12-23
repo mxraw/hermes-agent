@@ -2003,6 +2003,17 @@ def test_openbsd_rcctl_stop_failure_is_not_swallowed(monkeypatch):
     with pytest.raises(gateway_openbsd.RcctlError):
         gw._stop_installed_service(False)
 
+def test_openbsd_stop_does_not_swallow_root_error(monkeypatch):
+    import hermes_cli.gateway as gw
+
+    def fail(*args, **kwargs):
+        raise gw.SystemScopeRequiresRootError("System gateway stop requires root. Re-run with doas.", "stop")
+
+    monkeypatch.setattr(gw, "_installed_service_kind", lambda: "openbsd")
+    monkeypatch.setattr(gw, "_service_call", fail)
+    with pytest.raises(gw.SystemScopeRequiresRootError):
+        gw._stop_installed_service(True)
+
 def test_openbsd_rc_d_stop_reports_service_name(monkeypatch, capsys):
     import hermes_cli.gateway as gw
     from hermes_cli import gateway_openbsd

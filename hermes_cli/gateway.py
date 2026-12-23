@@ -4906,16 +4906,12 @@ def _stop_installed_service(system: bool) -> bool:
             kind = "openbsd"
     if kind is None:
         return False
-    # SystemScopeRequiresRootError is a RuntimeError and must propagate from systemd_stop.
-    stop_errors = (subprocess.CalledProcessError, RuntimeError) if kind in ("windows", "openbsd") else (subprocess.CalledProcessError,)
+    # SystemScopeRequiresRootError and RcctlError are RuntimeErrors and must propagate.
+    stop_errors = (subprocess.CalledProcessError, RuntimeError) if kind == "windows" else (subprocess.CalledProcessError,)
     try:
         _service_call(kind, "stop", system)
         return True
-    except stop_errors as exc:
-        if kind == "openbsd":
-            from hermes_cli.gateway_openbsd import RcctlError
-            if isinstance(exc, RcctlError):
-                raise
+    except stop_errors:
         return gateway_service_writes.refuse_unconfirmed_stop(get_service_name()) or False  # before any manual stop
 
 
