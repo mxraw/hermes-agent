@@ -2253,3 +2253,33 @@ def test_wizard_service_status_hints_disabled_rc_d_boot(monkeypatch, capsys, ena
     assert ("not enabled at boot" in out) is (not enabled)
     assert ("doas rcctl enable hermes_gateway" in out) is (not enabled)
     assert len(offered) == 1
+
+
+def test_openbsd_disable_login_service_reports_rcctl_stderr(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli.gateway_openbsd import RcctlError
+
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gw.subprocess, "run",
+                        lambda command, **kwargs: subprocess.CompletedProcess(
+                            command, 1, stderr="doas: Operation not permitted"))
+    with pytest.raises(RcctlError, match="Operation not permitted"):
+        gw._openbsd_disable_login_service(False)
+
+
+def test_openbsd_install_enable_failure_reports_rcctl_stderr(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+    from hermes_cli.gateway_openbsd import RcctlError
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_enabled", lambda *args, **kwargs: False)
+    monkeypatch.setattr(gateway_openbsd, "rcctl_service_command",
+                        lambda verb, root=False: ["rcctl", verb, "hermes_gateway"])
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gw.subprocess, "run",
+                        lambda command, **kwargs: subprocess.CompletedProcess(
+                            command, 1, stderr="doas: Operation not permitted"))
+    with pytest.raises(RcctlError, match="Operation not permitted"):
+        gw._install_openbsd_from_cli(system=False, start_now=False, start_on_login=True)

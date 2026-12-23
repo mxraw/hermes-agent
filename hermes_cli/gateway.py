@@ -5137,9 +5137,11 @@ def _openbsd_disable_login_service(system: bool = False) -> None:
 
     if rc_d_service_installed():
         command = rcctl_service_command("disable", root=os.geteuid() == 0)
-        result = subprocess.run(command, check=False)
+        result = subprocess.run(command, check=False, capture_output=True, text=True)
         if result.returncode != 0:
-            raise RcctlError(f"{' '.join(command)} failed with exit status {result.returncode}")
+            detail = (getattr(result, "stderr", "") or getattr(result, "stdout", "") or "").strip()
+            message = f"{' '.join(command)} failed with exit status {result.returncode}"
+            raise RcctlError(f"{message}: {detail}" if detail else message)
         return
     if system:
         _openbsd_require_system_root("uninstall")
@@ -5287,9 +5289,11 @@ def _install_openbsd_from_cli(*, system: bool, run_as_user: str | None = None,
         if start_on_login:
             if not rc_d_service_enabled():
                 command = rcctl_service_command("enable", root=os.geteuid() == 0)
-                result = subprocess.run(command, check=False)
+                result = subprocess.run(command, check=False, capture_output=True, text=True)
                 if result.returncode != 0:
-                    raise RcctlError(f"{' '.join(command)} failed with exit status {result.returncode}")
+                    detail = (getattr(result, "stderr", "") or getattr(result, "stdout", "") or "").strip()
+                    message = f"{' '.join(command)} failed with exit status {result.returncode}"
+                    raise RcctlError(f"{message}: {detail}" if detail else message)
                 print("✓ Enabled OpenBSD rc.d service")
         elif rc_d_service_enabled():
             _openbsd_disable_login_service(system)
