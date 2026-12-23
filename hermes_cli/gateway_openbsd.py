@@ -78,8 +78,7 @@ def rc_d_service_home() -> Path:
             key, sep, value = line.partition("=")
             if sep and key.strip() == "hermes_gateway_execdir":
                 value = value.strip().strip("'\"")
-                if value:
-                    home = Path(value)
+                home = Path(value) if value else RCD_DEFAULT_HOME
     return home
 
 
