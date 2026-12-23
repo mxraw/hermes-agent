@@ -2014,6 +2014,21 @@ def test_openbsd_stop_does_not_swallow_root_error(monkeypatch):
     with pytest.raises(gw.SystemScopeRequiresRootError):
         gw._stop_installed_service(True)
 
+def test_openbsd_rc_d_gateway_marks_default_profile_running(monkeypatch, tmp_path):
+    from hermes_cli import profiles, gateway_openbsd
+
+    monkeypatch.setattr(profiles, "_check_gateway_running", lambda path: False)
+    monkeypatch.setattr(profiles, "_read_config_model", lambda path: (None, None))
+    monkeypatch.setattr(profiles, "_read_distribution_meta", lambda path: (None, None, None))
+    monkeypatch.setattr(profiles, "read_profile_meta", lambda path: {})
+    monkeypatch.setattr(profiles, "_find_our_wrapper", lambda alias: None)
+    monkeypatch.setattr(profiles, "_count_skills", lambda path: 0)
+    monkeypatch.setattr("hermes_cli.gateway.is_openbsd", lambda: True)
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_running", lambda *args, **kwargs: True)
+    assert profiles._profile_info("default", tmp_path, is_default=True).gateway_running is True
+
 def test_openbsd_rc_d_stop_reports_service_name(monkeypatch, capsys):
     import hermes_cli.gateway as gw
     from hermes_cli import gateway_openbsd
