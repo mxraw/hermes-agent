@@ -485,10 +485,7 @@ def _check_python_environment(should_fix: bool, f: Finding) -> None:
                  "(active in this process)" if running_here else "(this process runs outside it)")
     else:
         from hermes_cli.doctor import PROJECT_ROOT
-        from hermes_cli.config import detect_install_method
-        if (sys.platform.startswith("openbsd")
-                and detect_install_method(PROJECT_ROOT) == "unknown"
-                and _is_openbsd_package_layout(PROJECT_ROOT)):
+        if sys.platform.startswith("openbsd") and _is_openbsd_package_layout(PROJECT_ROOT):
             check_ok("OpenBSD package install", "(system site-packages)")
         else:
             check_bool(sys.prefix != sys.base_prefix, "Virtual environment active",
