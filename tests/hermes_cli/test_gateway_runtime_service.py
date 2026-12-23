@@ -611,6 +611,7 @@ def test_openbsd_rc_d_ensure_refuses_home_served_by_service_account(tmp_path, mo
     assert result.state == "inaccessible"
     assert result.reason_code == "profile_runs_elsewhere"
     assert str(service_home) in (result.detail or "")
+    assert "service user" in (result.detail or "")
 
 
 def test_s6_runtime_ensure_starts_the_registered_gateway_slot(tmp_path, monkeypatch):
