@@ -336,7 +336,7 @@ def _openbsd(home: Path, deadline: float) -> ExistingService | None:
     home = Path(home).resolve()
     if rc_d_service_installed():
         service_home = rc_d_service_home()
-        if service_home is not None and home != service_home.resolve():
+        if home != service_home.resolve():
             raise RuntimeStartError(
                 "profile_runs_elsewhere",
                 detail=f"OpenBSD rc.d service serves {service_home}; "
