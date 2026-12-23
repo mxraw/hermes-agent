@@ -5735,9 +5735,13 @@ def _print_service_runtime_health(snapshot) -> None:
 
 def _status_stopped_hints(host_kind: str, service_installed: bool) -> tuple[str, ...]:
     if host_kind == "openbsd":
-        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        from hermes_cli.gateway_openbsd import rc_d_service_enabled, rc_d_service_installed
         if rc_d_service_installed():
-            return ("  doas rcctl start hermes_gateway    # Start the rc.d service",)
+            hints = []
+            if not rc_d_service_enabled():
+                hints.append("  doas rcctl enable hermes_gateway   # Enable at boot")
+            hints.append("  doas rcctl start hermes_gateway    # Start the rc.d service")
+            return tuple(hints)
         if service_installed:
             return ("  hermes gateway start    # Start in the background",)
     return _STATUS_STOPPED_HINTS[host_kind]
