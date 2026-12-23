@@ -1820,6 +1820,35 @@ def test_openbsd_install_disables_enabled_rc_d_service(monkeypatch):
     assert calls == [("disable", False)]
 
 
+def test_openbsd_install_if_missing_no_start_on_login_disables_enabled_rc_d(monkeypatch):
+    from types import SimpleNamespace
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_setup_service
+
+    monkeypatch.setattr(gateway_setup_service, "_recorded_choice", lambda: None)
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: True)
+    monkeypatch.setattr(gw, "_service_backend", lambda: "openbsd")
+    monkeypatch.setattr(gateway_setup_service, "service_enabled",
+                        lambda backend, system=None: True)
+    args = SimpleNamespace(start_on_login=False)
+    assert gateway_setup_service.install_after_setup(args) is True
+
+
+def test_openbsd_install_if_missing_no_start_on_login_keeps_disabled_rc_d(monkeypatch, capsys):
+    from types import SimpleNamespace
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_setup_service
+
+    monkeypatch.setattr(gateway_setup_service, "_recorded_choice", lambda: None)
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: True)
+    monkeypatch.setattr(gw, "_service_backend", lambda: "openbsd")
+    monkeypatch.setattr(gateway_setup_service, "service_enabled",
+                        lambda backend, system=None: False)
+    args = SimpleNamespace(start_on_login=False)
+    assert gateway_setup_service.install_after_setup(args) is False
+    assert "Gateway service already installed" in capsys.readouterr().out
+
+
 def test_openbsd_rc_d_service_recognized_by_status_doctor_and_setup(monkeypatch, capsys, tmp_path):
     import hermes_cli.gateway as gw
     from hermes_cli import doctor_platform, gateway_openbsd, gateway_setup_service
