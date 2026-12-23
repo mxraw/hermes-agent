@@ -48,8 +48,14 @@ def _rcctl_ok(args: list[str], run: Callable | None, timeout: float) -> bool:
 
 
 def rc_d_service_enabled(run: Callable | None = None, timeout: float = CRONTAB_TIMEOUT) -> bool:
-    """True when rcctl(8) reports the hermes_gateway service enabled."""
-    return _rcctl_ok(["rcctl", "get", RCD_SERVICE, "status"], run, timeout)
+    """True when rcctl(8) lists the hermes_gateway service as enabled."""
+    runner = run or subprocess.run
+    try:
+        result = runner(["rcctl", "ls", "on"], capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and RCD_SERVICE in (result.stdout or "").splitlines()
 
 
 def rc_d_service_running(run: Callable | None = None, timeout: float = CRONTAB_TIMEOUT) -> bool:
