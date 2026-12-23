@@ -2104,6 +2104,24 @@ def test_openbsd_doctor_reports_rc_d_service_running(monkeypatch, capsys, tmp_pa
     assert issues == []
 
 
+def test_doctor_reports_rc_d_service_disabled_at_boot(monkeypatch, capsys, tmp_path):
+    from hermes_cli import doctor_platform, gateway_openbsd
+
+    monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_enabled", lambda *args, **kwargs: False)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_running", lambda *args, **kwargs: True)
+    monkeypatch.setattr("hermes_cli.gateway.get_hermes_home", lambda: tmp_path / ".hermes")
+    monkeypatch.setattr("gateway.status.live_gateway_pid_for_home", lambda home: None)
+    issues = []
+    doctor_platform._check_openbsd_gateway_crontab(issues)
+    out = capsys.readouterr().out
+    assert "OpenBSD rc.d service not enabled at boot" in out
+    assert "Gateway running" in out
+    assert issues == ["Enable the gateway service at boot: doas rcctl enable hermes_gateway"]
+
+
 def test_runtime_discovery_uses_rc_d_service(monkeypatch, tmp_path):
     import time
     from hermes_cli import gateway_runtime_service as service

@@ -628,8 +628,8 @@ def _check_openbsd_gateway_crontab(issues: list[str]) -> None:
         if rc_d_service_enabled():
             check_ok("OpenBSD rc.d service enabled")
         else:
-            check_warn("OpenBSD rc.d service not enabled")
-            issues.append("Enable the gateway service: doas rcctl enable hermes_gateway")
+            check_warn("OpenBSD rc.d service not enabled at boot")
+            issues.append("Enable the gateway service at boot: doas rcctl enable hermes_gateway")
     elif gw._is_service_installed():
         check_ok("OpenBSD crontab boot entry installed")
     else:
