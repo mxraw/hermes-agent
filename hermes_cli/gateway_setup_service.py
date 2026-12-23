@@ -414,16 +414,19 @@ def install_after_setup(args) -> bool:
         return False
     if gw._is_service_installed():
         # --start-on-login re-enables a unit left installed but disabled (plain ``gateway install``
-        # without --if-missing always overrides a saved decline).
-        if getattr(args, "start_on_login", None):
+        # without --if-missing always overrides a saved decline); --no-start-on-login turns off an
+        # enabled OpenBSD rc.d service through the explicit install path.
+        backend = gw._service_backend()
+        start_on_login = getattr(args, "start_on_login", None)
+        if start_on_login or (start_on_login is False and backend == "openbsd"):
             enabled = _probe_login_enabled(
-                gw, gw._service_backend(),
+                gw, backend,
                 warning="Could not confirm start-at-login state; leaving the installed gateway service as-is",
             )
-            if enabled is False:
-                return True
             if enabled is None:
                 return False
+            if enabled is not start_on_login:
+                return True
         print("✓ Gateway service already installed")
         return False
     if _requests_install_options(args):
