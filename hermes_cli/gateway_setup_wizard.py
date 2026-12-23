@@ -447,6 +447,16 @@ def _setup_service_action(
         _gw()._print_system_scope_remediation(action)
     except subprocess.CalledProcessError as e:
         _gw().print_error(f"  {failed_label}: {e}")
+    except RuntimeError as e:
+        from hermes_cli.gateway_command_errors import explain_service_failure
+
+        lines = explain_service_failure(e)
+        if lines is None:
+            _gw().print_error(f"  {failed_label}: {e}")
+        else:
+            _gw().print_error(f"  {failed_label}: {lines[0]}")
+            for line in lines[1:]:
+                _gw()._print_indented(line)
 
 
 _WIZARD_BANNER = (

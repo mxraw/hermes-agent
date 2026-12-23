@@ -1010,6 +1010,21 @@ def test_setup_restart_running_gateway_explains_rcctl_failure(monkeypatch, capsy
     assert "doas rcctl check hermes_gateway" in out
 
 
+def test_setup_service_action_explains_rcctl_failure(monkeypatch, capsys):
+    from hermes_cli import gateway as gw
+    from hermes_cli.gateway_openbsd import RcctlError
+
+    def fail(backend, action, system):
+        raise RcctlError("doas rcctl start hermes_gateway failed with exit status 1")
+
+    monkeypatch.setattr(gw, "_service_backend", lambda **kwargs: "openbsd")
+    monkeypatch.setattr(gw, "_service_call", fail)
+    gw._setup_service_action("start", failed_label="Failed to start", windows=False)
+    out = capsys.readouterr().out
+    assert "Failed to start: Could not manage the OpenBSD hermes_gateway rc.d service" in out
+    assert "doas rcctl check hermes_gateway" in out
+
+
 def test_openbsd_shell_rc_targets_default_to_ksh(monkeypatch):
     from hermes_cli import doctor_platform
 
