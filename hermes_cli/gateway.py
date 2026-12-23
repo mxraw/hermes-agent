@@ -4902,7 +4902,11 @@ def _stop_installed_service(system: bool) -> bool:
     try:
         _service_call(kind, "stop", system)
         return True
-    except stop_errors:
+    except stop_errors as exc:
+        if kind == "openbsd":
+            from hermes_cli.gateway_openbsd import RcctlError
+            if isinstance(exc, RcctlError):
+                raise
         return gateway_service_writes.refuse_unconfirmed_stop(get_service_name()) or False  # before any manual stop
 
 

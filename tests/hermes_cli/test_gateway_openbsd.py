@@ -1983,3 +1983,17 @@ def test_rc_d_service_enabled_requires_service_in_enabled_list():
         stdout = "sshd\n"
 
     assert gateway_openbsd.rc_d_service_enabled(run=lambda args, **kwargs: Result()) is False
+
+def test_openbsd_rcctl_stop_failure_is_not_swallowed(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(gw, "_installed_service_kind", lambda: None)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gw.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=1))
+    with pytest.raises(gateway_openbsd.RcctlError):
+        gw._stop_installed_service(False)
