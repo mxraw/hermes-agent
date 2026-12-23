@@ -5162,6 +5162,10 @@ def _openbsd_service_call(verb: str, system: bool | None) -> bool | None:
             result = subprocess.run(command, check=False)
             if result.returncode != 0:
                 raise RcctlError(f"{' '.join(command)} failed with exit status {result.returncode}")
+            if verb == "start":
+                print("✓ Started hermes_gateway service")
+            elif verb == "restart":
+                print("✓ Restarted hermes_gateway service")
             return
     if system:
         _openbsd_require_system_root(verb or "start")

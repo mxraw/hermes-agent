@@ -1685,7 +1685,7 @@ def test_openbsd_rc_d_service_helpers(tmp_path):
         "doas", "rcctl", "stop", "hermes_gateway"]
 
 
-def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch):
+def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch, capsys):
     import hermes_cli.gateway as gw
     from hermes_cli import gateway_openbsd
 
@@ -1703,6 +1703,11 @@ def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch):
     monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
     gw._openbsd_service_call("restart", False)
     assert calls == [["rcctl", "restart", "hermes_gateway"]]
+    assert "✓ Restarted hermes_gateway service" in capsys.readouterr().out
+
+    gw._openbsd_service_call("start", False)
+    assert calls[-1] == ["rcctl", "start", "hermes_gateway"]
+    assert "✓ Started hermes_gateway service" in capsys.readouterr().out
 
     monkeypatch.setattr(gw.os, "geteuid", lambda: 1000)
     gw._openbsd_service_call("stop", False)
