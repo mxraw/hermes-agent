@@ -5147,7 +5147,7 @@ def _openbsd_disable_login_service(system: bool = False) -> None:
     uninstall_boot_line(home, _profile)
 
 
-def _openbsd_service_call(verb: str, system: bool | None) -> bool | None:
+def _openbsd_service_call(verb: str, system: bool | None, announce: bool = True) -> bool | None:
     """Start, stop, restart, or uninstall the crontab- or rc.d-backed gateway."""
     from hermes_cli.gateway_openbsd import (
         RcctlError, rc_d_service_installed, rcctl_service_command, uninstall_boot_line)
@@ -5162,9 +5162,9 @@ def _openbsd_service_call(verb: str, system: bool | None) -> bool | None:
             result = subprocess.run(command, check=False)
             if result.returncode != 0:
                 raise RcctlError(f"{' '.join(command)} failed with exit status {result.returncode}")
-            if verb == "start":
+            if announce and verb == "start":
                 print("✓ Started hermes_gateway service")
-            elif verb == "restart":
+            elif announce and verb == "restart":
                 print("✓ Restarted hermes_gateway service")
             return
     if system:

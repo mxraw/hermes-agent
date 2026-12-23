@@ -1742,6 +1742,9 @@ def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch, capsys):
     assert calls[-1] == ["rcctl", "start", "hermes_gateway"]
     assert "✓ Started hermes_gateway service" in capsys.readouterr().out
 
+    gw._openbsd_service_call("start", False, announce=False)
+    assert capsys.readouterr().out == ""
+
     monkeypatch.setattr(gw.os, "geteuid", lambda: 1000)
     gw._openbsd_service_call("stop", False)
     assert calls[-1] == ["doas", "rcctl", "stop", "hermes_gateway"]
@@ -2072,10 +2075,11 @@ def test_runtime_start_uses_rc_d_service(monkeypatch, tmp_path):
     home = (tmp_path / ".hermes").resolve()
     calls = []
     monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
-    monkeypatch.setattr(gw, "_openbsd_service_call", lambda verb, system: calls.append((verb, system)))
+    monkeypatch.setattr(gw, "_openbsd_service_call",
+                        lambda verb, system, announce=True: calls.append((verb, system, announce)))
     existing = service.ExistingService("openbsd", (), False, home=home)
     service.start_existing_gateway_service(existing, deadline=0.0)
-    assert calls == [("start", None)]
+    assert calls == [("start", None, False)]
 
 
 def test_rc_d_service_enabled_requires_service_in_enabled_list():
