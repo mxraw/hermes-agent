@@ -2017,3 +2017,5 @@ def test_openbsd_rc_d_stop_reports_service_name(monkeypatch, capsys):
     monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
     gw._cmd_stop(SimpleNamespace(all=False, system=False))
     assert "✓ Stopped hermes_gateway service" in capsys.readouterr().out
+    gw._cmd_stop(SimpleNamespace(all=False, system=True))
+    assert "✓ Stopped hermes_gateway service" in capsys.readouterr().out

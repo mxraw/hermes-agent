@@ -4888,6 +4888,15 @@ def _installed_service_kind() -> str | None:
     return _installed_service_kind_for(lambda: is_windows() and _gw_windows().is_installed())
 
 
+def _stopped_service_name() -> str:
+    """Name the service the stop path just controlled, using rc.d's name on OpenBSD."""
+    if is_openbsd():
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        if rc_d_service_installed():
+            return "hermes_gateway"
+    return get_service_name()
+
+
 def _stop_installed_service(system: bool) -> bool:
     """Stop the installed systemd/launchd/Windows/OpenBSD service. Returns True if one was stopped."""
     kind = _installed_service_kind()
@@ -5464,7 +5473,10 @@ def _cmd_stop(args):
     if not stop_all and _dispatch_via_service_manager_if_s6("stop"):
         return
     if system and is_openbsd() and not stop_all:
-        _service_call("openbsd", "stop", system)
+        if _stop_installed_service(system):
+            print(f"✓ Stopped {_stopped_service_name()} service")
+        else:
+            _service_call("openbsd", "stop", system)
         return
 
     if stop_all:
@@ -5479,12 +5491,7 @@ def _cmd_stop(args):
             print("✗ No gateway processes found")
         return
     if _stop_installed_service(system):
-        service_name = get_service_name()
-        if is_openbsd():
-            from hermes_cli.gateway_openbsd import rc_d_service_installed
-            if rc_d_service_installed():
-                service_name = "hermes_gateway"
-        print(f"✓ Stopped {service_name} service")
+        print(f"✓ Stopped {_stopped_service_name()} service")
     elif stop_profile_gateway():
         print("✓ Stopped gateway for this profile")
     else:
