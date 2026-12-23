@@ -5815,7 +5815,13 @@ def _cmd_status(args):
             openbsd_service = is_openbsd() and snapshot.service_installed
             if openbsd_service:
                 if snapshot.manager == "OpenBSD rc.d":
-                    print("  (OpenBSD rc.d service installed)")
+                    print("  (OpenBSD rc.d service installed, but not supervising this gateway)")
+                    print("⚠ OpenBSD rc.d service is stopped; this gateway was started manually")
+                    print("  doas rcctl start hermes_gateway")
+                    if is_openbsd():
+                        from hermes_cli.gateway_openbsd import rc_d_service_enabled
+                        if not rc_d_service_enabled():
+                            print("  doas rcctl enable hermes_gateway")
                 else:
                     scope = _openbsd_boot_entry_scope(snapshot.service_scope)
                     print(f"  (OpenBSD {scope} crontab boot entry installed)")
