@@ -329,11 +329,18 @@ def _openbsd(home: Path, deadline: float) -> ExistingService | None:
     from hermes_cli.gateway_openbsd import (
         CrontabReadError,
         boot_line_profile,
+        rc_d_service_home,
         rc_d_service_installed,
         rc_d_service_running,
     )
     home = Path(home).resolve()
     if rc_d_service_installed():
+        service_home = rc_d_service_home()
+        if service_home is not None and home != service_home.resolve():
+            raise RuntimeStartError(
+                "profile_runs_elsewhere",
+                detail=f"OpenBSD rc.d service serves {service_home}; set HERMES_HOME to that directory",
+            )
         return ExistingService("openbsd", (), rc_d_service_running(), home=home)
     try:
         profile = boot_line_profile(str(home), timeout=remaining(deadline))
