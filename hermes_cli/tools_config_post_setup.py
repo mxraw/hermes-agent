@@ -34,12 +34,13 @@ def _ensure_browser_use_cli() -> None:
     if _find_cli() is not None:
         _print_success("    browser_exec ready (browser-harness, bundled with Hermes)")
     else:
-        from hermes_cli.config import detect_install_method
+        from hermes_cli.config import detect_install_method, is_nix_install_method
         from hermes_cli.doctor import PROJECT_ROOT
 
+        method = detect_install_method(PROJECT_ROOT)
         _print_warning("    browser-harness is missing from Hermes's Python environment")
-        if detect_install_method(PROJECT_ROOT) == "openbsd":
-            _print_info("    browser-harness is not included in the OpenBSD package")
+        if method not in ("git", "unknown") and not is_nix_install_method(method):
+            _print_info("    browser-harness is not included in the installed package")
         else:
             _print_info("    Re-sync it with: hermes update")
 
