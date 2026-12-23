@@ -326,8 +326,15 @@ def _openbsd(home: Path, deadline: float) -> ExistingService | None:
     if is_container():
         return None
     from gateway.status import live_gateway_pid_for_home
-    from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_profile
+    from hermes_cli.gateway_openbsd import (
+        CrontabReadError,
+        boot_line_profile,
+        rc_d_service_installed,
+        rc_d_service_running,
+    )
     home = Path(home).resolve()
+    if rc_d_service_installed():
+        return ExistingService("openbsd", (), rc_d_service_running(), home=home)
     try:
         profile = boot_line_profile(str(home), timeout=remaining(deadline))
     except FileNotFoundError:
@@ -395,7 +402,11 @@ def start_existing_gateway_service(service: ExistingService, *, deadline: float)
         return
     if service.backend == "openbsd":
         from hermes_cli import gateway as gw
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
         from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+        if rc_d_service_installed():
+            gw._openbsd_service_call("start", None)
+            return
         if service.home is None:
             raise RuntimeStartError("service_identity_unverified")
         token = set_hermes_home_override(service.home)
