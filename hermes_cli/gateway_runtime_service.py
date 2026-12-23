@@ -413,7 +413,10 @@ def start_existing_gateway_service(service: ExistingService, *, deadline: float)
         from hermes_cli.gateway_openbsd import rc_d_service_installed
         from hermes_constants import reset_hermes_home_override, set_hermes_home_override
         if rc_d_service_installed():
-            gw._openbsd_service_call("start", None)
+            try:
+                gw._openbsd_service_call("start", None)
+            except (OSError, RuntimeError) as exc:
+                raise RuntimeStartError("service_start_failed", detail=str(exc)) from exc
             return
         if service.home is None:
             raise RuntimeStartError("service_identity_unverified")
