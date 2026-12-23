@@ -58,11 +58,13 @@ def _post_setup_chromium() -> bool:
     Docker image (its baked build) own their payloads, so a miss there is a failure to report, not a
     silent success."""
     import pm
-    from hermes_cli.browser_runtime import baked_marker_present, chromium_executable, chromium_missing_hint
+    from hermes_cli.browser_runtime import (
+        _system_package_managed, baked_marker_present, chromium_executable, chromium_missing_hint)
     from hermes_constants import is_termux
 
     _ensure_browser_use_cli()
-    if chromium_executable() is None and not (is_termux() or baked_marker_present()):
+    if chromium_executable() is None and not (
+            is_termux() or baked_marker_present() or _system_package_managed()):
         try:
             pm.ensure("chromium", explicit=True)
         except (RuntimeError, OSError) as exc:  # pm.InstallError, a download or worker failure
