@@ -2231,3 +2231,25 @@ def test_openbsd_rc_d_running_status_hints_disabled_boot(monkeypatch, capsys, en
     out = capsys.readouterr().out
     assert ("not enabled at boot" in out) is (not enabled)
     assert ("doas rcctl enable hermes_gateway" in out) is (not enabled)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_wizard_service_status_hints_disabled_rc_d_boot(monkeypatch, capsys, enabled):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_setup_wizard as wizard
+
+    offered = []
+    monkeypatch.setattr(wizard, "_gw", lambda: gw)
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: True)
+    monkeypatch.setattr(gw, "_is_service_running", lambda: False)
+    monkeypatch.setattr(gw, "_service_backend", lambda: "openbsd")
+    monkeypatch.setattr(gw, "supports_systemd_services", lambda: False)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_enabled", lambda: enabled)
+    monkeypatch.setattr(wizard, "_wizard_offer_service_action",
+                        lambda *args, **kwargs: offered.append((args, kwargs)))
+    wizard._wizard_service_status_block()
+    out = capsys.readouterr().out
+    assert ("not enabled at boot" in out) is (not enabled)
+    assert ("doas rcctl enable hermes_gateway" in out) is (not enabled)
+    assert len(offered) == 1
