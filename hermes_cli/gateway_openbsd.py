@@ -75,8 +75,9 @@ def rc_d_service_home() -> Path:
             continue
         for line in lines:
             line = line.split("#", 1)[0].strip()
-            if line.startswith("hermes_gateway_execdir="):
-                value = line.split("=", 1)[1].strip().strip("'\"")
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == "hermes_gateway_execdir":
+                value = value.strip().strip("'\"")
                 if value:
                     home = Path(value)
     return home
