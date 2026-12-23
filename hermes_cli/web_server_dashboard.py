@@ -4,6 +4,7 @@
 import asyncio
 import logging
 import json
+import mimetypes
 import os
 import stat
 import threading
@@ -100,21 +101,48 @@ _IMMUTABLE_ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
 _NO_STORE = {"Cache-Control": "no-store, no-cache, must-revalidate"}
 
 
-def _accepts_brotli(headers) -> bool:
-    """Whether the client accepts Brotli (honouring an explicit ``q=0``)."""
+def _accepted_precompressed_encodings(headers) -> List[str]:
+    """Client-preferred sidecar encodings (br/gzip), highest q first."""
+    accepted: Dict[str, float] = {}
     for part in headers.get("accept-encoding", "").split(","):
         bits = part.split(";")
-        if bits[0].strip().lower() != "br":
+        coding = bits[0].strip().lower()
+        if coding == "x-gzip":
+            coding = "gzip"
+        if coding not in ("br", "gzip"):
             continue
+        q = 1.0
         for param in bits[1:]:
             key, _, value = param.strip().partition("=")
             if key.lower() == "q":
                 try:
-                    return float(value) > 0
+                    q = float(value)
                 except ValueError:
-                    return False
-        return True
-    return False
+                    q = 0.0
+        if q > 0 and q > accepted.get(coding, 0.0):
+            accepted[coding] = q
+    return sorted(accepted, key=lambda coding: (accepted[coding], coding == "br"), reverse=True)
+
+
+def _precompressed_sidecar(path: Path, headers) -> tuple[Optional[Path], Optional[str]]:
+    """Return an existing .br/.gz sidecar and its Content-Encoding for the client."""
+    for encoding in _accepted_precompressed_encodings(headers):
+        suffix = ".br" if encoding == "br" else ".gz"
+        sidecar = path.with_name(path.name + suffix)
+        if sidecar.is_file():
+            return sidecar, encoding
+    return None, None
+
+
+def _precompressed_file_response(path: Path, headers, **kwargs) -> Response:
+    sidecar, encoding = _precompressed_sidecar(path, headers)
+    response_headers = dict(kwargs.pop("headers", None) or {})
+    response_headers["Vary"] = "Accept-Encoding"
+    if sidecar is not None:
+        response_headers["Content-Encoding"] = encoding
+        if kwargs.get("media_type") is None:
+            kwargs["media_type"] = mimetypes.guess_type(str(path))[0]
+    return FileResponse(sidecar or path, headers=response_headers, **kwargs)
 
 
 _HEADLESS_MSG = (
@@ -303,15 +331,15 @@ def mount_spa(application: FastAPI):
         if not css_path.is_relative_to(dist.resolve()) or not css_path.is_file():
             return JSONResponse({"error": "not found"}, status_code=404)
         prefix = _normalise_prefix(request.headers.get("x-forwarded-prefix"))
-        if not prefix and _accepts_brotli(request.headers):
-            br_path = css_path.with_name(css_path.name + ".br")
-            if br_path.is_file():
+        if not prefix:
+            sidecar, encoding = _precompressed_sidecar(css_path, request.headers)
+            if sidecar is not None:
                 return FileResponse(
-                    br_path,
+                    sidecar,
                     media_type="text/css",
                     headers={
                         "Cache-Control": _IMMUTABLE_ASSET_CACHE_CONTROL,
-                        "Content-Encoding": "br",
+                        "Content-Encoding": encoding,
                         "Vary": "Accept-Encoding",
                     },
                 )
@@ -328,18 +356,21 @@ def mount_spa(application: FastAPI):
         """StaticFiles that marks hashed bundle assets immutable so reloads skip revalidation."""
 
         async def get_response(self, path: str, scope):
-            if _accepts_brotli(Headers(scope=scope)):
-                br_path, br_stat = self.lookup_path(path + ".br")
-                if br_stat is not None and stat.S_ISREG(br_stat.st_mode):
-                    response = await super().get_response(path + ".br", scope)
+            headers = Headers(scope=scope)
+            for encoding in _accepted_precompressed_encodings(headers):
+                suffix = ".br" if encoding == "br" else ".gz"
+                _, sidecar_stat = self.lookup_path(path + suffix)
+                if sidecar_stat is not None and stat.S_ISREG(sidecar_stat.st_mode):
+                    response = await super().get_response(path + suffix, scope)
                     if response.status_code == 200:
-                        response.headers["Content-Encoding"] = "br"
+                        response.headers["Content-Encoding"] = encoding
                         response.headers["Vary"] = "Accept-Encoding"
                         response.headers["Cache-Control"] = _IMMUTABLE_ASSET_CACHE_CONTROL
                     return response
             response = await super().get_response(path, scope)
             if response.status_code == 200:
                 response.headers["Cache-Control"] = _IMMUTABLE_ASSET_CACHE_CONTROL
+                response.headers["Vary"] = "Accept-Encoding"
             return response
 
     asset_files: dict[Path, StaticFiles] = {}
@@ -376,11 +407,11 @@ def mount_spa(application: FastAPI):
                 # No spelling of the entry document may bypass bootstrap or policy.
                 return _serve_index(request, prefix)
             headers = _NO_STORE if full_path in NO_STORE_STATIC_FILES else None
-            return FileResponse(file_path, headers=headers)
+            return _precompressed_file_response(file_path, request.headers, headers=headers)
         if is_static_asset_path(full_path):
             font = public_font_file(dist, WEB_DIST, full_path)
             if font is not None:
-                return FileResponse(font)
+                return _precompressed_file_response(font, request.headers)
             return JSONResponse({"error": "not found"}, status_code=404)
         return _serve_index(request, prefix)
 

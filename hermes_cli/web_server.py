@@ -417,11 +417,28 @@ def _offers_gzip(accept_encoding: str) -> bool:
     return False
 
 
+def _is_already_compressed_content_type(content_type: str) -> bool:
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type == "image/svg+xml":
+        return False
+    return media_type.startswith(("image/", "video/", "audio/", "font/woff")) or media_type in (
+        "application/octet-stream",
+        "application/pdf",
+        "application/zip",
+        "application/gzip",
+        "application/x-gzip",
+    )
+
+
 class _NegotiatedGZipResponder(_GZipResponder):
     async def send_with_compression(self, message):
         if message["type"] == "http.response.start":
             headers = _StarletteHeaders(raw=message.setdefault("headers", []))
-            if "content-disposition" in headers or "accept-ranges" in headers:
+            if (
+                "content-disposition" in headers
+                or "accept-ranges" in headers
+                or _is_already_compressed_content_type(headers.get("content-type", ""))
+            ):
                 self.initial_message = message
                 # Mark started and set both flags so Starlette 1.3.1/1.6.0 and 1.10+
                 # all forward exactly one response start and pass bodies uncompressed.
