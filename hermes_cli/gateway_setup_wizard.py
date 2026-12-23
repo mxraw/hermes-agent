@@ -558,8 +558,10 @@ def _wizard_install_service(backend: str) -> None:
     once per setup run."""
     wsl_note = " (note: services may not survive WSL restarts)" if _gw().is_wsl() else ""
     start_now = _gw().prompt_yes_no("  Start the gateway now?", True)
+    label = _wizard_backend_label(backend)
+    article = "an" if label[:1].lower() in "aeiou" else "a"
     start_on_login = _gw().prompt_yes_no(
-        f"  Start the gateway automatically on login/boot as a {_wizard_backend_label(backend)} service?"
+        f"  Start the gateway automatically on login/boot as {article} {label} service?"
         f"{wsl_note}",
         True,
     )
