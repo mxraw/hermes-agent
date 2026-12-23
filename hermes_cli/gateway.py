@@ -5479,7 +5479,12 @@ def _cmd_stop(args):
             print("✗ No gateway processes found")
         return
     if _stop_installed_service(system):
-        print(f"✓ Stopped {get_service_name()} service")
+        service_name = get_service_name()
+        if is_openbsd():
+            from hermes_cli.gateway_openbsd import rc_d_service_installed
+            if rc_d_service_installed():
+                service_name = "hermes_gateway"
+        print(f"✓ Stopped {service_name} service")
     elif stop_profile_gateway():
         print("✓ Stopped gateway for this profile")
     else:
