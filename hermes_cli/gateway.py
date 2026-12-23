@@ -5159,9 +5159,15 @@ def _openbsd_service_call(verb: str, system: bool | None, announce: bool = True)
             return False
         if verb in ("start", "stop", "restart"):
             command = rcctl_service_command(verb, root=os.geteuid() == 0)
-            result = subprocess.run(command, check=False, capture_output=not announce)
+            result = subprocess.run(
+                command, check=False, capture_output=not announce, text=not announce)
             if result.returncode != 0:
-                raise RcctlError(f"{' '.join(command)} failed with exit status {result.returncode}")
+                message = f"{' '.join(command)} failed with exit status {result.returncode}"
+                if not announce:
+                    stderr = (getattr(result, "stderr", "") or "").strip()
+                    if stderr:
+                        message = f"{message}: {stderr}"
+                raise RcctlError(message)
             if announce and verb == "start":
                 print("✓ Started hermes_gateway service")
             elif announce and verb == "restart":

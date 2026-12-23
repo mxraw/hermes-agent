@@ -1764,6 +1764,22 @@ def test_openbsd_rc_d_service_call_uses_rcctl(monkeypatch, capsys):
     assert gw._openbsd_service_call("uninstall", False) is False
 
 
+def test_openbsd_rcctl_captured_failure_includes_stderr(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(
+        gw.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=1, stderr="doas: Operation not permitted\n"))
+    with pytest.raises(gateway_openbsd.RcctlError) as exc_info:
+        gw._openbsd_service_call("start", False, announce=False)
+    assert "doas: Operation not permitted" in str(exc_info.value)
+
+
 def test_openbsd_install_skips_crontab_prompt_when_rc_d_installed(monkeypatch):
     import hermes_cli.gateway as gw
     from hermes_cli import gateway_openbsd
