@@ -5690,6 +5690,12 @@ def _status_host_kind() -> str:
     return "openbsd" if is_openbsd() else "other"
 
 
+def _print_service_runtime_health(snapshot) -> None:
+    # rc.d runs under its own account, so the caller's gateway_state.json is unrelated.
+    if snapshot.manager != "OpenBSD rc.d":
+        _print_runtime_health()
+
+
 def _status_stopped_hints(host_kind: str, service_installed: bool) -> tuple[str, ...]:
     if host_kind == "openbsd":
         from hermes_cli.gateway_openbsd import rc_d_service_installed
@@ -5756,7 +5762,7 @@ def _cmd_status(args):
                     print(f"  (OpenBSD {scope} crontab boot entry installed)")
             else:
                 print("  (Running manually, not as a system service)")
-            _print_runtime_health()
+            _print_service_runtime_health(snapshot)
             _print_multiplex_standalone_reason()
             _print_served_ingress_urls()
             if not openbsd_service:
@@ -5766,7 +5772,7 @@ def _cmd_status(args):
             # s6 container: the service is up but the scan finds no PID (the `python -c` launcher
             # argv is deliberately unmatched, #123881, and there is no gateway.pid) — #125390.
             print(f"✓ Gateway is running (supervised by {snapshot.manager})")
-            _print_runtime_health()
+            _print_service_runtime_health(snapshot)
             _print_multiplex_standalone_reason()
             _print_served_ingress_urls()
         else:
