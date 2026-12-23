@@ -19,6 +19,7 @@ CRON_PATH = "/usr/local/bin:/usr/bin:/bin"
 CRONTAB_TIMEOUT = 15.0
 RCD_SERVICE = "hermes_gateway"
 RCD_SCRIPT = Path("/etc/rc.d") / RCD_SERVICE
+RCD_DEFAULT_HOME = Path("/var/hermes/.hermes")
 _RC_CONF_PATHS = (Path("/etc/rc.conf"), Path("/etc/rc.conf.local"))
 
 
@@ -64,9 +65,9 @@ def rc_d_service_running(run: Callable | None = None, timeout: float = CRONTAB_T
     return _rcctl_ok(["rcctl", "check", RCD_SERVICE], run, timeout)
 
 
-def rc_d_service_home(run: Callable | None = None, timeout: float = CRONTAB_TIMEOUT) -> Path | None:
-    """HERMES_HOME served by the packaged rc.d(8) service, when it can be determined."""
-    home = Path("/var/hermes/.hermes")
+def rc_d_service_home() -> Path:
+    """HERMES_HOME served by the packaged rc.d(8) service."""
+    home = RCD_DEFAULT_HOME
     for path in _RC_CONF_PATHS:
         try:
             lines = path.read_text().splitlines()

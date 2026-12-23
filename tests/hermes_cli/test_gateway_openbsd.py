@@ -1939,7 +1939,7 @@ def test_rc_d_service_home_defaults_to_packaged_home_and_rc_conf_override(tmp_pa
     rc_conf = tmp_path / "rc.conf"
     rc_conf_local = tmp_path / "rc.conf.local"
     monkeypatch.setattr(gateway_openbsd, "_RC_CONF_PATHS", (rc_conf, rc_conf_local))
-    assert gateway_openbsd.rc_d_service_home() == Path("/var/hermes/.hermes")
+    assert gateway_openbsd.rc_d_service_home() == gateway_openbsd.RCD_DEFAULT_HOME
     rc_conf.write_text('hermes_gateway_execdir="/first"\n')
     rc_conf_local.write_text("hermes_gateway_execdir='/second'\n")
     assert gateway_openbsd.rc_d_service_home() == Path("/second")
