@@ -84,9 +84,10 @@ def with_service_choice(cmd_gateway):
                 return
             record_service_choice("decline")
             backend = None if gw._service_mgmt_blocked() else gw._service_backend()
+            system = bool(getattr(args, "system", False)) if backend == "openbsd" else None
             still_on = (
                 _probe_login_enabled(
-                    gw, backend,
+                    gw, backend, system=system,
                     warning="Gateway service choice saved as declined, but could not confirm whether an existing login service is still enabled",
                 )
                 if backend is not None
@@ -112,6 +113,8 @@ def with_service_choice(cmd_gateway):
                 backend = None if gw._service_mgmt_blocked() else gw._service_backend()
                 if backend == "systemd":
                     target_system = gw._select_systemd_scope(getattr(args, "system", False))
+                elif backend == "openbsd":
+                    target_system = bool(getattr(args, "system", False))
             cmd_gateway(args)
         if decline and not is_managed():
             # Never record an opt-out the host does not honour (e.g. a task Windows kept).
@@ -156,6 +159,10 @@ def disable_login_service(args) -> None:
             still_on = True
         else:
             still_on = _probe_login_enabled(gw, backend, warning=probe_warning)
+    elif backend == "openbsd":
+        system = bool(getattr(args, "system", False))
+        gw._openbsd_disable_login_service(system)
+        still_on = _probe_login_enabled(gw, backend, system=system, warning=probe_warning)
     if still_on is True:
         gw.print_error("Could not turn off start at login; the gateway service is still enabled.")
         raise SystemExit(1)
@@ -198,6 +205,27 @@ def _launchd_login_enabled(gw) -> bool:
     return not ("=> disabled" in line or "=> true" in line)
 
 
+def _service_installed_for_scope(gw, backend: str | None, system: bool | None = None) -> bool:
+    if backend == "openbsd":
+        from hermes_constants import is_container
+        if is_container():
+            return False
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        if rc_d_service_installed():
+            return True
+    if backend == "openbsd" and system is True:
+        try:
+            _username, home, profile = gw._openbsd_scope(True, None)
+        except (ValueError, RuntimeError):
+            return False
+        from hermes_cli.gateway_openbsd import CrontabReadError, boot_line_installed
+        try:
+            return boot_line_installed(home, profile)
+        except (CrontabReadError, OSError):
+            return False
+    return gw._is_service_installed()
+
+
 def service_enabled(backend: str | None, *, system: bool | None = None) -> bool:
     """Login start is actually on: an enabled systemd unit (either scope, or only the given
     ``system`` scope), a launchd plist whose label is not ``launchctl disable``d, or a Windows
@@ -212,6 +240,11 @@ def service_enabled(backend: str | None, *, system: bool | None = None) -> bool:
         return _launchd_login_enabled(gw)
     if backend == "windows":
         return bool(gw._gw_windows().is_installed())
+    if backend == "openbsd":
+        from hermes_cli.gateway_openbsd import rc_d_service_enabled, rc_d_service_installed
+        if rc_d_service_installed():
+            return rc_d_service_enabled()
+        return _service_installed_for_scope(gw, backend, system)
     return False
 
 
@@ -229,7 +262,8 @@ def ensure_gateway_service(context: str = "setup", *, interactive: bool = False,
         gw.print_info("Run hermes gateway run as the container main process; use a Docker restart policy for persistence.")
         return False
     supports_systemd = gw.supports_systemd_services()
-    if not (supports_systemd or gw.is_macos() or gw.is_windows()):
+    backend = gw._service_backend()
+    if backend is None:
         gw.print_info("No supported service manager found. Run: hermes gateway run")
         return False
     try:
@@ -247,24 +281,28 @@ def ensure_gateway_service(context: str = "setup", *, interactive: bool = False,
             if supports_systemd and gw.has_conflicting_systemd_units():
                 gw.print_systemd_scope_conflict_warning()
                 return False
-            if supports_systemd:
+            if backend == "systemd":
                 gw.systemd_install(force=False, non_interactive=True)
-            elif gw.is_macos():
+            elif backend == "launchd":
                 gw.launchd_install(force=False)
-            else:
+            elif backend == "windows":
                 # Setup's default-ON offer never springs a UAC prompt: non-admin falls back to Startup.
                 gw._gw_windows().install(force=False, start_now=True, start_on_login=True, offer_elevation=False)
+            else:
+                gw._install_openbsd_from_cli(system=False, start_now=False)
             # Installers can refuse without raising (e.g. temporary-home guard).
             if not gw._is_service_installed():
                 gw.print_warning("Gateway service install did not complete. Retry: hermes gateway install")
                 return False
             record_service_choice("install", config)
-        if supports_systemd:
+        if backend == "systemd":
             gw.systemd_start()
-        elif gw.is_macos():
+        elif backend == "launchd":
             gw.launchd_start()
-        else:
+        elif backend == "windows":
             gw._gw_windows().start()
+        else:
+            gw._service_call("openbsd", "start", False)
         gw.print_success("Hermes is running in the background (routines and phone connections).")
         return True
     except gw.UserSystemdUnavailableError as exc:
@@ -289,10 +327,10 @@ def record_installed_choice(backend: str | None, args) -> None:
     ``--start-on-login`` only when login start is actually on (an install left disabled records nothing)."""
     from hermes_cli import gateway as gw
 
-    if backend is None or not gw._is_service_installed():
+    system = bool(getattr(args, "system", False)) if backend in ("systemd", "openbsd") else None
+    if backend is None or not _service_installed_for_scope(gw, backend, system):
         return
     if getattr(args, "start_on_login", None) is True:
-        system = bool(getattr(args, "system", False)) if backend == "systemd" else None
         enabled = _probe_login_enabled(
             gw, backend, system=system,
             warning="Could not confirm start-at-login state; gateway service choice was not recorded",
@@ -376,16 +414,19 @@ def install_after_setup(args) -> bool:
         return False
     if gw._is_service_installed():
         # --start-on-login re-enables a unit left installed but disabled (plain ``gateway install``
-        # without --if-missing always overrides a saved decline).
-        if getattr(args, "start_on_login", None):
+        # without --if-missing always overrides a saved decline); --no-start-on-login turns off an
+        # enabled OpenBSD rc.d service through the explicit install path.
+        backend = gw._service_backend()
+        start_on_login = getattr(args, "start_on_login", None)
+        if start_on_login or (start_on_login is False and backend == "openbsd"):
             enabled = _probe_login_enabled(
-                gw, gw._service_backend(),
+                gw, backend,
                 warning="Could not confirm start-at-login state; leaving the installed gateway service as-is",
             )
-            if enabled is False:
-                return True
             if enabled is None:
                 return False
+            if enabled is not start_on_login:
+                return True
         print("✓ Gateway service already installed")
         return False
     if _requests_install_options(args):
@@ -479,6 +520,8 @@ def _wizard_install_service(backend: str) -> None:
             scope, did_install = gw.install_linux_gateway_from_setup(force=False, enable_on_startup=True)
         elif backend == "launchd":
             gw.launchd_install(force=False)
+        elif backend == "openbsd":
+            gw._install_openbsd_from_cli(system=False, start_now=False)
         else:
             gw._gw_windows().install(force=False, start_now=start_now, start_on_login=True)
         if not did_install or not gw._is_service_installed():

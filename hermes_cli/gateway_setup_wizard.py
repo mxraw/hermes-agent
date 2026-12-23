@@ -447,6 +447,16 @@ def _setup_service_action(
         _gw()._print_system_scope_remediation(action)
     except subprocess.CalledProcessError as e:
         _gw().print_error(f"  {failed_label}: {e}")
+    except RuntimeError as e:
+        from hermes_cli.gateway_command_errors import explain_service_failure
+
+        lines = explain_service_failure(e)
+        if lines is None:
+            _gw().print_error(f"  {failed_label}: {e}")
+        else:
+            _gw().print_error(f"  {failed_label}: {lines[0]}")
+            for line in lines[1:]:
+                _gw()._print_indented(line)
 
 
 _WIZARD_BANNER = (
@@ -459,7 +469,18 @@ _WIZARD_BANNER = (
 )
 
 
-_WIZARD_BACKEND_LABELS = {"systemd": "systemd", "launchd": "launchd", "windows": "Scheduled Task"}
+_WIZARD_BACKEND_LABELS = {
+    "systemd": "systemd", "launchd": "launchd", "windows": "Scheduled Task",
+    "openbsd": "per-user crontab",
+}
+
+
+def _wizard_backend_label(backend: str) -> str:
+    if backend == "openbsd":
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        if rc_d_service_installed():
+            return "OpenBSD rc.d"
+    return _WIZARD_BACKEND_LABELS[backend]
 
 
 # Post-setup guidance when no service backend applies, keyed by the fallthrough reason.
@@ -479,6 +500,15 @@ _WIZARD_NO_SERVICE_LINES = {
 }
 
 
+def _wizard_warn_disabled_rc_d_boot() -> None:
+    if _gw()._service_backend() != "openbsd":
+        return
+    from hermes_cli.gateway_openbsd import rc_d_service_enabled, rc_d_service_installed
+    if rc_d_service_installed() and not rc_d_service_enabled():
+        _gw().print_warning("OpenBSD rc.d service is not enabled at boot.")
+        _gw().print_info("  Enable it: doas rcctl enable hermes_gateway")
+
+
 def _wizard_service_status_block() -> None:
     """Pre-platform service status: warnings, then offer to start an installed-but-stopped service."""
     print()
@@ -495,8 +525,10 @@ def _wizard_service_status_block() -> None:
 
     if service_installed and service_running:
         _gw().print_success("Gateway service is installed and running.")
+        _wizard_warn_disabled_rc_d_boot()
     elif service_installed:
         _gw().print_warning("Gateway service is installed but not running.")
+        _wizard_warn_disabled_rc_d_boot()
         _wizard_offer_service_action("start", "  Start it now?", "Failed to start", windows=False)
     else:
         _gw().print_info("Gateway service is not installed yet.")
@@ -526,8 +558,10 @@ def _wizard_install_service(backend: str) -> None:
     once per setup run."""
     wsl_note = " (note: services may not survive WSL restarts)" if _gw().is_wsl() else ""
     start_now = _gw().prompt_yes_no("  Start the gateway now?", True)
+    label = _wizard_backend_label(backend)
+    article = "an" if label[:1].lower() in "aeiou" else "a"
     start_on_login = _gw().prompt_yes_no(
-        f"  Start the gateway automatically on login/boot as a {_WIZARD_BACKEND_LABELS[backend]} service?"
+        f"  Start the gateway automatically on login/boot as {article} {label} service?"
         f"{wsl_note}",
         True,
     )
@@ -546,6 +580,10 @@ def _wizard_install_service(backend: str) -> None:
             )
         elif backend == "launchd":
             _gw().launchd_install(force=False, start_now=start_now)
+        elif backend == "openbsd":
+            _gw()._install_openbsd_from_cli(
+                system=False, start_now=False, start_on_login=start_on_login
+            )
         else:
             _gw()._gw_windows().install(force=False, start_now=start_now, start_on_login=start_on_login)
             return
@@ -554,6 +592,16 @@ def _wizard_install_service(backend: str) -> None:
             _gw()._setup_service_action("start", failed_label="Start failed", system=installed_scope == "system")
     except subprocess.CalledProcessError as e:
         _gw().print_error(f"  Install failed: {e}")
+        _gw().print_info("  You can try manually: hermes gateway install")
+    except RuntimeError as e:
+        from hermes_cli.gateway_command_errors import explain_service_failure
+        lines = explain_service_failure(e)
+        if lines is None:
+            _gw().print_error(f"  Install failed: {e}")
+        else:
+            _gw().print_error(f"  {lines[0]}")
+            for line in lines[1:]:
+                _gw().print_info(f"  {line}")
         _gw().print_info("  You can try manually: hermes gateway install")
     except SystemExit:
         # The backend installers exit non-zero on a refused write (a unit pinning another home);

@@ -23,12 +23,9 @@ if TYPE_CHECKING:
 
 
 def _pid_uid(pid: int) -> Optional[int]:
-    """Owner uid of a live process: ``/proc`` where it exists, ``ps`` on macOS; None when unknown."""
+    """Owner uid of a live process: ``/proc`` where it exists, ``ps`` on BSD/macOS; None when unknown."""
     with contextlib.suppress(OSError):
         return os.stat(f"/proc/{pid}").st_uid
-    from hermes_cli.gateway import is_macos
-    if not is_macos():
-        return None
     with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError):
         result = subprocess.run(["ps", "-o", "uid=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8",
                                 check=False, timeout=2)

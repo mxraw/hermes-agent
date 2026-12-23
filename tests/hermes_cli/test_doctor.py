@@ -112,6 +112,18 @@ class TestDoctorPlatformHints:
         assert "hermes update" not in hint
 
 
+    def test_system_package_install_cmd_uses_the_host_package_manager(self, monkeypatch):
+        monkeypatch.setattr(doctor_platform, "_is_termux", lambda: False)
+        monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+        assert doctor_platform._system_package_install_cmd("py-pip") == "doas pkg_add py-pip"
+        monkeypatch.setattr(doctor_platform.sys, "platform", "darwin")
+        assert doctor_platform._system_package_install_cmd("git") == "brew install git"
+        monkeypatch.setattr(doctor_platform.sys, "platform", "linux")
+        assert doctor_platform._system_package_install_cmd("git") == "sudo apt install git"
+        monkeypatch.setattr(doctor_platform, "_is_termux", lambda: True)
+        assert doctor_platform._system_package_install_cmd("git") == "pkg install git"
+
+
 class TestDoctorToolAvailabilitySummary:
     def test_missing_api_key_summary_ignores_disabled_toolsets(self, monkeypatch):
         unavailable = [
@@ -911,6 +923,29 @@ def test_doctor_fix_does_not_claim_success_without_published_binary(monkeypatch,
     assert "hermes pm install chromium" in out
 
 
+def test_doctor_fix_skips_pm_when_system_package_owns_dependencies(monkeypatch, tmp_path):
+    from hermes_cli import doctor_tools
+    import pm
+    _doctor_env_for_browser(monkeypatch, tmp_path)
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("pm.ensure must not run for a system-package install")
+
+    monkeypatch.setattr("hermes_cli.browser_runtime.chromium_executable", lambda **_kw: None)
+    monkeypatch.setattr("hermes_cli.doctor_tools._is_termux", lambda: False)
+    monkeypatch.setattr("hermes_cli.browser_runtime._system_package_managed", lambda: True)
+    monkeypatch.setattr(pm, "ensure", unexpected)
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        doctor_tools._check_chromium(True)
+    out = buf.getvalue()
+
+    assert "Chromium not installed" in out
+    assert "system package" in out
+    assert "hermes pm install chromium" not in out
+
+
 def test_doctor_fix_reports_pm_install_failure(monkeypatch, tmp_path):
     from hermes_cli import doctor_tools
     import pm
@@ -1484,6 +1519,33 @@ class TestStagedRuntimeVenv:
         out = capsys.readouterr().out
         assert "Runtime venv staged" not in out
         assert "Not in virtual environment" in out
+
+    def test_openbsd_package_layout_does_not_warn_about_missing_venv(self, monkeypatch, capsys):
+        monkeypatch.setattr(doctor_platform, "_staged_venv_dir", lambda: None)
+        monkeypatch.setattr(doctor_platform.sys, "platform", "openbsd8")
+        monkeypatch.setattr(doctor_platform, "_is_openbsd_package_layout", lambda root: True)
+        monkeypatch.setattr(doctor_platform.sys, "prefix", "/usr/local")
+        monkeypatch.setattr(doctor_platform.sys, "base_prefix", "/usr/local")
+
+        for method in ("unknown", "openbsd"):
+            monkeypatch.setattr("hermes_cli.config.detect_install_method", lambda root, m=method: m)
+            doctor_platform._check_python_environment(False)
+            out = capsys.readouterr().out
+            assert "OpenBSD package install" in out
+            assert "Not in virtual environment" not in out
+
+    def test_openbsd_package_layout_requires_site_packages(self, monkeypatch, tmp_path):
+        source = tmp_path / "checkout" / "hermes_cli" / "doctor_platform.py"
+        source.parent.mkdir(parents=True)
+        source.write_text("")
+        monkeypatch.setattr(doctor_platform, "__file__", str(source))
+        assert not doctor_platform._is_openbsd_package_layout(tmp_path / "checkout")
+
+        installed = tmp_path / "site-packages" / "hermes_cli" / "doctor_platform.py"
+        installed.parent.mkdir(parents=True)
+        installed.write_text("")
+        monkeypatch.setattr(doctor_platform, "__file__", str(installed))
+        assert doctor_platform._is_openbsd_package_layout(tmp_path / "site-packages")
 
 def test_run_doctor_reports_shadowed_lightpanda_engine(monkeypatch, tmp_path):
     helper = TestDoctorMemoryProviderSection()

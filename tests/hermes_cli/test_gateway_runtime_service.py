@@ -574,6 +574,68 @@ def test_android_python_reaches_the_unmanaged_start(tmp_path, monkeypatch):
     assert spawned == [home.resolve()]
 
 
+@pytest.mark.parametrize("platform", ["openbsd8", "freebsd14", "netbsd10", "dragonfly"])
+def test_bsd_python_reaches_the_unmanaged_start(tmp_path, monkeypatch, platform):
+    """CPython suffixes the release major (openbsd8, freebsd14, netbsd10). None of those
+    has systemd, launchd, or Task Scheduler, so chat's ensure must detached-start the
+    gateway the way Android does — not refuse with unsupported_supervisor_platform."""
+    from hermes_cli import gateway_runtime as runtime, gateway_runtime_service as service, gateway_runtime_start as start
+
+    home = tmp_path / "profile"
+    home.mkdir(mode=0o700)
+    spawned = []
+    monkeypatch.setattr(service.sys, "platform", platform)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: False)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", lambda *args, **kwargs: None)
+    monkeypatch.setattr(service, "_run", lambda *a, **k: pytest.fail(f"no supervisor to query on {platform}"))
+    monkeypatch.setattr(runtime, "discover_gateway_endpoint", lambda *a, **k: runtime.GatewayDiscovery("absent"))
+    monkeypatch.setattr(start, "spawn_unmanaged_gateway", lambda target, **k: spawned.append(Path(target)))
+    result = runtime.ensure_gateway_runtime(home, timeout=0.3)
+    assert result.reason_code != "unsupported_supervisor_platform"
+    assert spawned == [home.resolve()]
+
+
+def test_openbsd_rc_d_ensure_refuses_home_served_by_service_account(tmp_path, monkeypatch):
+    from hermes_cli import gateway_runtime as runtime, gateway_runtime_service as service
+
+    home = tmp_path / "profile"
+    home.mkdir(mode=0o700)
+    service_home = tmp_path / "service-home"
+    monkeypatch.setattr(service.sys, "platform", "openbsd8")
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_home", lambda *a, **k: service_home)
+    monkeypatch.setattr(service, "_run", lambda *a, **k: pytest.fail("must not start another account's service"))
+    monkeypatch.setattr(runtime, "discover_gateway_endpoint", lambda *a, **k: runtime.GatewayDiscovery("absent"))
+    result = runtime.ensure_gateway_runtime(home, timeout=0.3)
+    assert result.state == "inaccessible"
+    assert result.reason_code == "profile_runs_elsewhere"
+    assert str(service_home) in (result.detail or "")
+    assert "service user" in (result.detail or "")
+
+
+def test_openbsd_rc_d_ensure_reports_rcctl_start_failure(tmp_path, monkeypatch):
+    from hermes_cli import gateway_runtime as runtime, gateway_runtime_service as service
+    from hermes_cli.gateway_openbsd import RcctlError
+
+    home = tmp_path / "profile"
+    home.mkdir(mode=0o700)
+    monkeypatch.setattr(service.sys, "platform", "openbsd8")
+    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_home", lambda *a, **k: home)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_running", lambda: False)
+    monkeypatch.setattr(
+        "hermes_cli.gateway._openbsd_service_call",
+        lambda *a, **k: (_ for _ in ()).throw(RcctlError("doas rcctl start hermes_gateway failed")),
+    )
+    monkeypatch.setattr(runtime, "discover_gateway_endpoint", lambda *a, **k: runtime.GatewayDiscovery("absent"))
+    result = runtime.ensure_gateway_runtime(home, timeout=0.3)
+    assert result.state == "inaccessible"
+    assert result.reason_code == "service_start_failed"
+    assert "doas rcctl start hermes_gateway failed" in (result.detail or "")
+
+
 def test_s6_runtime_ensure_starts_the_registered_gateway_slot(tmp_path, monkeypatch):
     """A Docker TUI client starts its s6 gateway instead of probing systemd."""
     from hermes_cli import gateway_runtime_service as service

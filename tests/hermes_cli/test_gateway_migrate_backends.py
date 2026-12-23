@@ -66,7 +66,7 @@ class FakeHost:
         self.calls.append(cmd)
         out, rc = "", 0
         if cmd[0] == "ps":
-            if cmd[1:3] == ["-A", "-o"]:
+            if cmd[1:3] in (["-A", "-o"], ["-Aww", "-o"]):
                 out = "".join(f"{pid} {shlex.join(argv)}\n" for pid, (_pp, argv) in self.procs.items())
             elif "ppid=" in cmd:
                 pid = int(cmd[-1])
@@ -607,7 +607,7 @@ def test_real_entry_point_report_writes_only_what_plain_migrate_dry_run_writes(t
     assert payload["applied"] is False
     assert [b["pid"] for b in payload["backends"]] == [424242]
 
-    assert ["ps", "-A"] in [c[:2] for c in calls]
+    assert ["ps", "-Aww"] in [c[:2] for c in calls]
     for call in calls:
         tool, rest = call[0], [a for a in call[1:] if a != "--user"]
         assert tool not in {"kill", "pkill", "killall", "docker"}, call

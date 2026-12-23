@@ -767,6 +767,19 @@ def _check_gateway_running(profile_dir: Path) -> bool:
         pid_probe=lambda path: get_running_pid(path, cleanup_stale=False)).running
 
 
+def _openbsd_rc_d_gateway_running() -> bool:
+    """True when the packaged OpenBSD rc.d service supervises the gateway."""
+    try:
+        from hermes_cli.gateway import is_openbsd
+        from hermes_constants import is_container
+        if not (is_openbsd() and not is_container()):
+            return False
+        from hermes_cli.gateway_openbsd import rc_d_service_installed, rc_d_service_running
+        return rc_d_service_installed() and rc_d_service_running()
+    except Exception:
+        return False
+
+
 def _served_by_running_multiplexer(profile_name: str) -> bool:
     """True when the live default gateway multiplexes ``profile_name`` (such a profile has no
     gateway.pid of its own, so ``_check_gateway_running`` alone reports it stopped).
@@ -979,7 +992,9 @@ def _profile_info(name: str, path: Path, *, is_default: bool, alias_name: Option
     meta = read_profile_meta(path)
     alias_path = _find_our_wrapper(alias_name) if alias_name else None
     gateway_running = _check_gateway_running(path)
-    if not is_default:
+    if is_default:
+        gateway_running = gateway_running or _openbsd_rc_d_gateway_running()
+    else:
         gateway_running = gateway_running or _served_by_running_multiplexer(name)
     skill_count = _cached_skill_count(path) if lazy_skill_count else _count_skills(path)
     return ProfileInfo(
@@ -1886,6 +1901,12 @@ def _cleanup_gateway_service(name: str, profile_dir: Path) -> bool:
                 removed = True
         elif system == "Windows":
             removed = remove_windows_task()
+        elif system == "OpenBSD":
+            from hermes_cli.gateway import _openbsd_profile
+            from hermes_cli.gateway_openbsd import uninstall_boot_line
+            removed = uninstall_boot_line(str(profile_dir.resolve()), _openbsd_profile())
+            if removed:
+                print("✓ OpenBSD crontab boot entry removed")
         return removed
     except Exception as e:
         print(f"⚠ Service cleanup: {e}")

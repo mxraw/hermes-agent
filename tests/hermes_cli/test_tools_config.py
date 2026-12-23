@@ -434,6 +434,32 @@ class TestChromiumPostSetup:
         assert any(str(error) in c.args[0] for c in warn.call_args_list)
         assert any("hermes tools post-setup chromium" in c.args[0] for c in info.call_args_list)
 
+    def test_system_package_install_skips_pm_and_prints_hint(self, tmp_path):
+        with patch("hermes_cli.browser_runtime.chromium_executable", return_value=None), patch(
+            "hermes_cli.browser_runtime.BAKED_EXECUTABLE_FILE", tmp_path / "absent"
+        ), patch("hermes_cli.browser_runtime._system_package_managed", return_value=True), patch(
+            "hermes_constants.is_termux", return_value=False
+        ), patch("pm.ensure", side_effect=AssertionError("pm.ensure must not run")), patch(
+            "hermes_cli.tools_config_post_setup._print_warning"
+        ) as warn:
+            assert _run_post_setup("chromium") is False
+
+        assert any("system package" in c.args[0] for c in warn.call_args_list)
+
+
+def test_ensure_browser_use_cli_reports_package_install_without_update_hint():
+    from hermes_cli import tools_config_post_setup as post_setup
+
+    with patch("tools.browser_use_cli._find_cli", return_value=None), patch(
+        "hermes_cli.config.detect_install_method", return_value="apt"
+    ), patch("hermes_cli.tools_config_post_setup._print_warning"), patch(
+        "hermes_cli.tools_config_post_setup._print_info"
+    ) as info:
+        post_setup._ensure_browser_use_cli()
+
+    assert any("not included in the installed package" in c.args[0] for c in info.call_args_list)
+    assert not any("hermes update" in c.args[0] for c in info.call_args_list)
+
 
 class TestBrowserExecEngineCheckedForEveryBrowserRow:
     """browser-harness is browser_exec's engine for every browser row, so each hook confirms it."""

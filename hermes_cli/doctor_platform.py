@@ -30,14 +30,20 @@ def _python_repair_hint() -> str:
     method = detect_install_method(PROJECT_ROOT)
     if is_nix_install_method(method):
         return recommended_update_command_for_method(method)
-    if method in ("docker", "apt"):
+    if method in ("docker", "apt", "openbsd"):
         command = recommended_update_command_for_method(method)
         return f"Run `{command}`" + (", then recreate the Hermes container" if method == "docker" else "")
     return "Run `hermes pm repair`, then restart Hermes"
 
 
 def _system_package_install_cmd(pkg: str) -> str:
-    return f"{'pkg' if _is_termux() else 'brew' if sys.platform == 'darwin' else 'sudo apt'} install {pkg}"
+    if _is_termux():
+        return f"pkg install {pkg}"
+    if sys.platform == "darwin":
+        return f"brew install {pkg}"
+    if sys.platform.startswith("openbsd"):
+        return f"doas pkg_add {pkg}"
+    return f"sudo apt install {pkg}"
 
 
 def _sqlite_upgrade_hint(install_method: str | None = None) -> str:
@@ -47,7 +53,8 @@ def _sqlite_upgrade_hint(install_method: str | None = None) -> str:
     method = install_method or detect_install_method(PROJECT_ROOT)
     cmd = recommended_update_command_for_method(method)
     action = cmd if is_nix_install_method(method) else {  # nix: prose guidance, not a shell command
-        "docker": f"run `{cmd}`, then recreate all Hermes containers", "apt": f"run `{cmd}`"}.get(method, "run `hermes update`")
+        "docker": f"run `{cmd}`, then recreate all Hermes containers", "apt": f"run `{cmd}`",
+        "openbsd": f"run `{cmd}`"}.get(method, "run `hermes update`")
     return f"({action}; fixed versions: 3.51.3+ / 3.50.7 / 3.44.6 — see https://sqlite.org/wal.html#walresetbug)"
 
 
@@ -477,8 +484,12 @@ def _check_python_environment(should_fix: bool, f: Finding) -> None:
         check_ok(f"Runtime venv staged ({staged})",
                  "(active in this process)" if running_here else "(this process runs outside it)")
     else:
-        check_bool(sys.prefix != sys.base_prefix, "Virtual environment active",
-                   ("Not in virtual environment", "(recommended)"))
+        from hermes_cli.doctor import PROJECT_ROOT
+        if sys.platform.startswith("openbsd") and _is_openbsd_package_layout(PROJECT_ROOT):
+            check_ok("OpenBSD package install", "(system site-packages)")
+        else:
+            check_bool(sys.prefix != sys.base_prefix, "Virtual environment active",
+                       ("Not in virtual environment", "(recommended)"))
     # macOS TCC interpreter anchor (#95596): dylib-complete re-land of the mechanism reverted in #95563.
     # Silent on non-macOS.
     check_macos_tcc_anchor(should_fix=should_fix)
@@ -596,10 +607,52 @@ def _check_web_dashboard_import(should_fix: bool, f: Finding) -> None:
     )
 
 
+def _check_openbsd_gateway_crontab(issues: list[str]) -> None:
+    if not sys.platform.startswith("openbsd"):
+        return
+    from hermes_constants import is_container
+    if is_container():
+        return
+    from hermes_cli import gateway as gw
+    from gateway.status import live_gateway_pid_for_home
+
+    from hermes_cli.gateway_openbsd import (
+        rc_d_service_enabled,
+        rc_d_service_installed,
+        rc_d_service_running,
+    )
+
+    _section("Gateway Service")
+    rc_d_installed = rc_d_service_installed()
+    if rc_d_installed:
+        if rc_d_service_enabled():
+            check_ok("OpenBSD rc.d service enabled")
+        else:
+            check_warn("OpenBSD rc.d service not enabled at boot")
+            issues.append("Enable the gateway service at boot: doas rcctl enable hermes_gateway")
+    elif gw._is_service_installed():
+        check_ok("OpenBSD crontab boot entry installed")
+    else:
+        check_warn("OpenBSD crontab boot entry not installed")
+        issues.append("Install the gateway boot entry: hermes gateway install")
+    home = gw.get_hermes_home()
+    if rc_d_installed and rc_d_service_running():
+        check_ok("Gateway running")
+    elif live_gateway_pid_for_home(home) is not None:
+        check_ok("Gateway running")
+    else:
+        check_warn("Gateway not running")
+        issues.append(
+            "Start the gateway: doas rcctl start hermes_gateway"
+            if rc_d_installed else "Start the gateway: hermes gateway start"
+        )
+
+
 @doctor_check()
 def _check_gateway_supervision(should_fix: bool, f: Finding) -> None:
     _check_gateway_service_linger(f.issues)
     _check_s6_supervision(f.issues)
+    _check_openbsd_gateway_crontab(f.issues)
     _check_windows_gateway_autostart(should_fix, f)
 
 
@@ -663,7 +716,12 @@ def _dir_on_path(directory: Path, path_env: str | None = None) -> bool:
 
 def _shell_rc_targets() -> tuple[str, list[Path], str, list[Path]]:
     """The shell, the rc files a new terminal reads, where to add the PATH line, and rc files it skips."""
-    default_shell = "/bin/zsh" if sys.platform == "darwin" else "/bin/bash"
+    if sys.platform == "darwin":
+        default_shell = "/bin/zsh"
+    elif sys.platform.startswith("openbsd"):
+        default_shell = "/bin/ksh"
+    else:
+        default_shell = "/bin/bash"
     shell = Path(os.environ.get("SHELL") or default_shell).name
     home = Path.home()
     if shell == "zsh":
@@ -677,6 +735,8 @@ def _shell_rc_targets() -> tuple[str, list[Path], str, list[Path]]:
         if os.path.isabs(xdg_config):  # the XDG spec ignores a relative value
             return shell, [Path(xdg_config) / "fish" / "config.fish"], f"{xdg_config.rstrip('/')}/fish/config.fish", []
         return shell, [home / ".config" / "fish" / "config.fish"], "~/.config/fish/config.fish", []
+    if shell in ("ksh", "mksh", "pdksh"):
+        return shell, [home / ".profile", home / ".kshrc"], "~/.profile and ~/.kshrc", []
     *logins, bashrc = candidates = [home / ".bash_profile", home / ".bash_login", home / ".profile", home / ".bashrc"]
     if shell != "bash":
         preferred = "~/.bash_profile" if logins[0].is_file() and not bashrc.is_file() else "~/.bashrc"
@@ -979,6 +1039,15 @@ def _repair_command_link(
     f.fixed += 1
 
 
+def _is_openbsd_package_layout(project_root: Path) -> bool:
+    """True when the running code is the installed site-packages tree, not a checkout/test fixture."""
+    try:
+        package_root = Path(__file__).resolve().parent.parent
+        return package_root == Path(project_root).resolve() and package_root.name == "site-packages"
+    except OSError:
+        return False
+
+
 @doctor_check()
 def _check_command_installation(should_fix: bool, f: Finding) -> None:
     """Check the install-owned launch contract without replacing custom commands."""
@@ -996,6 +1065,14 @@ def _check_command_installation(should_fix: bool, f: Finding) -> None:
         else:
             check_warn(f"Hermes command not on PATH ({method}-managed)")
             f.manual_issues.append(_python_repair_hint())
+        return
+    if sys.platform.startswith("openbsd") and method in ("unknown", "openbsd") and _is_openbsd_package_layout(PROJECT_ROOT):
+        command = shutil.which("hermes")
+        if command:
+            check_ok(f"Hermes command installed by the OpenBSD package ({command})")
+        else:
+            check_warn("Hermes command not on PATH", "(OpenBSD package command missing)")
+            f.manual_issues.append("Reinstall the OpenBSD package: doas pkg_add -u hermes")
         return
     resolved = _resolve_command_entry_point(PROJECT_ROOT, f)
     if resolved is None:

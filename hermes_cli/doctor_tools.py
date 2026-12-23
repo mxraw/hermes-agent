@@ -353,10 +353,11 @@ def _check_chromium(should_fix: bool) -> None:
     """The Chromium browser_exec launches for a local session (``chromium_executable()``: browser.executable_path,
     pm, the Docker image's baked build, a Termux system build). Only --fix may acquire it through PM."""
     import pm
-    from hermes_cli.browser_runtime import chromium_executable, chromium_missing_hint
+    from hermes_cli.browser_runtime import (
+        _system_package_managed, chromium_executable, chromium_missing_hint)
 
     found = chromium_executable()
-    if not found and should_fix and not _is_termux():
+    if not found and should_fix and not _is_termux() and not _system_package_managed():
         try:
             pm.ensure("chromium", explicit=True)
         except (RuntimeError, OSError) as exc:  # pm.InstallError, a download or worker failure
@@ -393,11 +394,21 @@ def _check_lightpanda() -> None:
         check_info(LIGHTPANDA_INSTALL_HINT)
 
 
+def _node_runtime_available() -> bool:
+    if _pm_tool_path("node"):
+        return True
+    if _is_termux() and _safe_which("node"):
+        return True
+    override = os.environ.get("HERMES_NODE", "").strip()
+    return bool(override and _safe_which(override))
+
+
 @doctor_check()
 def _check_node_and_browser(should_fix: bool, f: Finding) -> None:
     """Node.js, the Chromium browser_exec launches, Lightpanda engine."""
-    # Only PM's Node counts; Termux's APT distribution is the one that relies on `pkg install nodejs`.
-    if _pm_tool_path("node") or (_is_termux() and _safe_which("node")):
+    # Only PM's Node counts; Termux's APT distribution and an explicit HERMES_NODE
+    # (e.g. the OpenBSD package wrapper) are the configured runtime alternatives.
+    if _node_runtime_available():
         check_ok("Node.js")
     elif _is_termux():
         check_info("Node.js not found (optional; install on Termux with: pkg install nodejs)")

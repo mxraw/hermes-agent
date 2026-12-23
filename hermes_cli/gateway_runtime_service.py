@@ -71,6 +71,7 @@ class ExistingService:
     backend: str
     start_argv: tuple[str, ...]
     running: bool = False
+    home: Path | None = None
 
 
 def _run(argv: list[str] | tuple[str, ...], deadline: float, *, encoding: str | None = "utf-8",
@@ -320,18 +321,72 @@ def _windows(home: Path, deadline: float) -> ExistingService | None:
     return None
 
 
+def _openbsd(home: Path, deadline: float) -> ExistingService | None:
+    from hermes_constants import is_container
+    if is_container():
+        return None
+    from gateway.status import live_gateway_pid_for_home
+    from hermes_cli.gateway_openbsd import (
+        CrontabReadError,
+        boot_line_profile,
+        rc_d_service_home,
+        rc_d_service_installed,
+        rc_d_service_user,
+        rc_d_service_running,
+    )
+    home = Path(home).resolve()
+    if rc_d_service_installed():
+        service_home = rc_d_service_home()
+        if home != service_home.resolve():
+            user = rc_d_service_user()
+            raise RuntimeStartError(
+                "profile_runs_elsewhere",
+                detail=f"OpenBSD rc.d service serves {service_home} as service user {user}; "
+                       f"run as {user} with HERMES_HOME={service_home}",
+            )
+        return ExistingService("openbsd", (), rc_d_service_running(), home=home)
+    try:
+        profile = boot_line_profile(str(home), timeout=remaining(deadline))
+    except FileNotFoundError:
+        return None
+    except CrontabReadError as exc:
+        if isinstance(exc.__cause__, subprocess.TimeoutExpired):
+            raise TimeoutError from None
+        raise RuntimeStartError("service_manager_unavailable", detail=str(exc)) from exc
+    if profile is None:
+        return None
+    running = live_gateway_pid_for_home(home) is not None
+    return ExistingService("openbsd", (), running, home=home)
+
+
 def _no_supervisor(home: Path, deadline: float) -> None:
-    """Android/Termux has no service manager (main refuses `gateway install/start` there and says
-    "Run manually: hermes gateway"): an unmanaged detached start is its only owner. Python 3.13+
-    reports ``sys.platform == "android"``; older Termux interpreters report linux and reach the
-    systemd probe, which finds no unit and lands on the same unmanaged start."""
+    """No service manager to query. Android/Termux and the remaining BSDs have none: an
+    unmanaged detached start is the only owner. Python 3.13+ reports ``sys.platform ==
+    "android"`` and CPython suffixes the BSD release major (``freebsd14``, ``netbsd10``);
+    older Termux interpreters report linux and reach the systemd probe, which finds no unit
+    and lands on the same unmanaged start."""
+
+
+# CPython's sys.platform on the BSDs is ``openbsd8`` / ``freebsd14`` / ``netbsd10`` (release
+# major appended). OpenBSD has its own probe; the others have no supervisor.
+_BSD_NO_SUPERVISOR_PREFIXES = ("freebsd", "netbsd", "dragonfly")
+
+
+def _supervisor_backend(platform: str):
+    fixed = {"linux": _systemd, "darwin": _launchd, "win32": _windows, "android": _no_supervisor}.get(platform)
+    if fixed is not None:
+        return fixed
+    if platform.startswith("openbsd"):
+        return _openbsd
+    if platform.startswith(_BSD_NO_SUPERVISOR_PREFIXES):
+        return _no_supervisor
+    return None
 
 
 def discover_existing_gateway_service(home: Path, *, deadline: float) -> ExistingService | None:
     from hermes_cli.service_manager import _s6_running
 
-    backend = _s6 if _s6_running() else {"linux": _systemd, "darwin": _launchd, "win32": _windows,
-                                         "android": _no_supervisor}.get(sys.platform)
+    backend = _s6 if _s6_running() else _supervisor_backend(sys.platform)
     if backend is None:
         raise RuntimeStartError("unsupported_supervisor_platform")
     try:
@@ -354,6 +409,26 @@ def start_existing_gateway_service(service: ExistingService, *, deadline: float)
             raise TimeoutError from None
         except (OSError, RuntimeError, ValueError) as exc:
             raise RuntimeStartError("service_start_failed") from exc
+        return
+    if service.backend == "openbsd":
+        from hermes_cli import gateway as gw
+        from hermes_cli.gateway_openbsd import rc_d_service_installed
+        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+        if rc_d_service_installed():
+            try:
+                gw._openbsd_service_call("start", None, announce=False)
+            except (OSError, RuntimeError) as exc:
+                raise RuntimeStartError("service_start_failed", detail=str(exc)) from exc
+            return
+        if service.home is None:
+            raise RuntimeStartError("service_identity_unverified")
+        token = set_hermes_home_override(service.home)
+        try:
+            gw._openbsd_start_gateway(announce=False)
+        except (OSError, ValueError) as exc:
+            raise RuntimeStartError("service_start_failed") from exc
+        finally:
+            reset_hermes_home_override(token)
         return
     try:
         result = _run(service.start_argv, deadline, encoding=None)

@@ -133,7 +133,7 @@ def _process_state(pid: int) -> str | None:
         if comm_end < 0:
             return None
         return stat[comm_end + 2 : comm_end + 3].decode("ascii", "replace") or None
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         try:
             out = subprocess.run(
                 ["ps", "-o", "stat=", "-p", str(pid)],

@@ -1107,13 +1107,22 @@ def pid_exists_stdlib(pid: int) -> bool:
 
 
 def process_start_time_stdlib(pid: int) -> int | None:
-    """``/proc/<pid>/stat`` field 22 (start time in clock ticks since boot), stdlib only; None
-    without /proc (macOS, Windows) or when the process is gone. ``gateway.status``'s start-time
-    fingerprint reads the same field first, so the two agree on Linux."""
+    """``/proc/<pid>/stat`` field 22 (start time in clock ticks since boot) on Linux, or psutil's
+    creation time quantized to centiseconds on hosts without /proc (macOS, OpenBSD); None when
+    unavailable. ``gateway.status``'s start-time fingerprint uses the same values, so both agree."""
     try:
         # Field 22 counted after comm's last ")": comm may hold spaces or non-UTF-8 bytes.
         return int(Path(f"/proc/{int(pid)}/stat").read_bytes().rsplit(b")", 1)[1].split()[19])
     except (IndexError, ValueError, OSError):
+        pass
+    if sys.platform.startswith("linux"):
+        return None
+    try:
+        import psutil
+        from hermes_cli.process_identity import process_birth
+
+        return round(process_birth(psutil.Process(int(pid))) * 100)
+    except Exception:
         return None
 
 

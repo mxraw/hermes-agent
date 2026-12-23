@@ -90,11 +90,16 @@ def _cmd_status(args) -> int:
 
 def _cmd_open(args) -> int:
     """Open the Portal subscription page in the default browser."""
+    from hermes_cli.auth_device_flow import _can_open_graphical_browser
+
     print(f"Opening {SUBSCRIPTION_URL}")
-    try:
-        opened = webbrowser.open(SUBSCRIPTION_URL)
-    except Exception:
+    if not _can_open_graphical_browser():
         opened = False
+    else:
+        try:
+            opened = webbrowser.open(SUBSCRIPTION_URL)
+        except Exception:
+            opened = False
     if opened:
         return 0
     print()

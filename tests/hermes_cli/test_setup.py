@@ -287,6 +287,18 @@ def test_python_setup_uses_declared_extras_and_reports_restart(extra, succeeds, 
         assert "installed." not in output
 
 
+def test_espeak_install_hint_uses_openbsd_packages(monkeypatch):
+    from hermes_cli import setup_tts
+
+    hint, command = setup_tts._espeak_install_for_platform("openbsd8")
+    assert hint == "Install with: doas pkg_add espeak"
+    assert command == ["doas", "pkg_add", "espeak"]
+    assert setup_tts._espeak_install_for_platform("darwin")[1] == ["brew", "install", "espeak-ng"]
+    assert setup_tts._espeak_install_for_platform("linux")[1] == [
+        "sudo", "apt", "install", "-y", "espeak-ng"
+    ]
+
+
 @pytest.mark.parametrize("extra", ["neutts", "kittentts"])
 def test_unsupported_tts_selection_is_retained_without_installing(extra, monkeypatch, capsys):
     from hermes_cli import setup_tts

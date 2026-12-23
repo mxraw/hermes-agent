@@ -29,11 +29,18 @@ def has_live_listener(host: str, port: int) -> bool:
         return True
 
 
+def _exclusive_bind(platform: str | None = None) -> bool:
+    """Whether SO_REUSEADDR must stay off so wildcard and specific binds cannot coexist."""
+    return (platform or sys.platform).startswith(
+        ("darwin", "openbsd", "freebsd", "netbsd", "dragonfly")
+    )
+
+
 async def start_tcp_site(runner: web.BaseRunner, host: Optional[str], port: int, *, log_tag: str) -> web.TCPSite:
     """Bind ``host:port`` on ``runner`` and return the started site; raises OSError when unavailable.
 
-    SO_REUSEADDR: on macOS (BSD) two wildcard/specific sockets can silently split traffic while
-    both report success → disable. On Linux it only permits rebinding past TIME_WAIT (a quick
+    SO_REUSEADDR: on macOS and the BSDs (including OpenBSD) two wildcard/specific sockets can
+    silently split traffic while both report success → disable. On Linux it only permits rebinding past TIME_WAIT (a quick
     restart would otherwise fail to bind for ~60s) → keep the default.
 
     The macOS exclusive bind also refuses the port while a server-side TIME_WAIT socket lingers
@@ -47,7 +54,7 @@ async def start_tcp_site(runner: web.BaseRunner, host: Optional[str], port: int,
     foreign listener on a non-loopback interface could not be probed, so it must keep winning."""
     from aiohttp import web
 
-    exclusive = sys.platform == "darwin"
+    exclusive = _exclusive_bind()
     site = web.TCPSite(runner, host, port, reuse_address=False if exclusive else None)
     try:
         await site.start()

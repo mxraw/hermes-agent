@@ -220,8 +220,9 @@ class TestApplyProfileOverrideHermesHomeGuard:
 
 
     @pytest.mark.platforms("posix")
-    def test_sudo_explicit_profile_resolves_invoking_users_profile(self, tmp_path, monkeypatch):
-        """sudo elias ... should resolve `-p elias` under SUDO_USER, not root."""
+    @pytest.mark.parametrize("env_name", ["SUDO_USER", "DOAS_USER"])
+    def test_elevated_explicit_profile_resolves_invoking_users_profile(self, tmp_path, monkeypatch, env_name):
+        """sudo/doas elias ... should resolve `-p elias` under the invoking user, not root."""
         root_home = tmp_path / "root"
         user_home = tmp_path / "home" / "hermes"
         profile_dir = user_home / ".hermes" / "profiles" / "elias"
@@ -231,7 +232,9 @@ class TestApplyProfileOverrideHermesHomeGuard:
         (root_home / ".hermes").mkdir(parents=True, exist_ok=True)
 
         monkeypatch.setattr(Path, "home", lambda: root_home)
-        monkeypatch.setenv("SUDO_USER", "hermes")
+        monkeypatch.delenv("SUDO_USER", raising=False)
+        monkeypatch.delenv("DOAS_USER", raising=False)
+        monkeypatch.setenv(env_name, "hermes")
         monkeypatch.delenv("HERMES_HOME", raising=False)
         monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
         monkeypatch.setattr(sys, "argv", ["hermes", "-p", "elias", "gateway", "install", "--system"])

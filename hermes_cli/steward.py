@@ -30,6 +30,7 @@ STEWARD_DESKTOP = "desktop-app"
 STEWARD_DOCKER = "docker"
 STEWARD_NIX = "nix"
 STEWARD_APT_TERMUX = "apt-termux"
+STEWARD_OPENBSD = "openbsd"
 
 # What `hermes update` says in a sealed tree, per steward — the refusal
 # table shared by the update admission gate. The fallback covers stewards
@@ -54,6 +55,10 @@ STEWARD_UPDATE_MESSAGES = {
         "\n"
         "The package manager owns the code tree. Update with:\n"
         "  pkg upgrade hermes-agent"
+    ),
+    STEWARD_OPENBSD: (
+        "✗ This Hermes install is managed by the OpenBSD package.\n"
+        "  Update it with:\n    doas pkg_add -u hermes"
     ),
 }
 
@@ -110,6 +115,14 @@ _STEWARD_UNINSTALL_MESSAGES = {
         "The store path is immutable — uninstall it the same way you\n"
         "installed it: remove hermes-agent from your flake / profile\n"
         "(e.g. `nix profile remove`), then rebuild.\n"
+        "\n" +
+        _STEWARD_DELETE_DATA_PREAMBLE +
+        _STEWARD_DELETE_DATA_CLI
+    ),
+    STEWARD_OPENBSD: (
+        "✗ This Hermes was installed by the OpenBSD package.\n"
+        "\n"
+        "Uninstall it with:\n  doas pkg_delete hermes\n"
         "\n" +
         _STEWARD_DELETE_DATA_PREAMBLE +
         _STEWARD_DELETE_DATA_CLI

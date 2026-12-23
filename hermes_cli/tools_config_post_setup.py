@@ -34,8 +34,15 @@ def _ensure_browser_use_cli() -> None:
     if _find_cli() is not None:
         _print_success("    browser_exec ready (browser-harness, bundled with Hermes)")
     else:
+        from hermes_cli.config import detect_install_method, is_nix_install_method
+        from hermes_cli.doctor import PROJECT_ROOT
+
+        method = detect_install_method(PROJECT_ROOT)
         _print_warning("    browser-harness is missing from Hermes's Python environment")
-        _print_info("    Re-sync it with: hermes update")
+        if method not in ("git", "unknown") and not is_nix_install_method(method):
+            _print_info("    browser-harness is not included in the installed package")
+        else:
+            _print_info("    Re-sync it with: hermes update")
 
 
 def _post_setup_lightpanda() -> None:
@@ -58,11 +65,13 @@ def _post_setup_chromium() -> bool:
     Docker image (its baked build) own their payloads, so a miss there is a failure to report, not a
     silent success."""
     import pm
-    from hermes_cli.browser_runtime import baked_marker_present, chromium_executable, chromium_missing_hint
+    from hermes_cli.browser_runtime import (
+        _system_package_managed, baked_marker_present, chromium_executable, chromium_missing_hint)
     from hermes_constants import is_termux
 
     _ensure_browser_use_cli()
-    if chromium_executable() is None and not (is_termux() or baked_marker_present()):
+    if chromium_executable() is None and not (
+            is_termux() or baked_marker_present() or _system_package_managed()):
         try:
             pm.ensure("chromium", explicit=True)
         except (RuntimeError, OSError) as exc:  # pm.InstallError, a download or worker failure

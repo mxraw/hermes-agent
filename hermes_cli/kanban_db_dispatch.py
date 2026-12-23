@@ -283,8 +283,8 @@ def _pid_alive(pid: Optional[int]) -> bool:
 
     Zombies (exited, not yet reaped) still pass the existence check, so a
     worker would look "alive" forever between exit and reap. Linux: peek at
-    ``/proc/<pid>/status`` and treat ``State: Z`` as dead; macOS: ask ``ps``
-    for the BSD ``stat`` field and treat ``Z`` as dead.
+    ``/proc/<pid>/status`` and treat ``State: Z`` as dead; other POSIX hosts
+    (macOS, BSD): ask ``ps`` for the ``stat`` field and treat ``Z`` as dead.
     """
     if not pid or pid <= 0:
         return False
@@ -303,7 +303,7 @@ def _pid_alive(pid: Optional[int]) -> bool:
         except (FileNotFoundError, PermissionError, OSError):
             # proc entry gone → already reaped; treat as dead.
             pass
-    elif sys.platform == "darwin":
+    elif sys.platform != "win32":
         try:
             proc = subprocess.run(
                 ["ps", "-o", "stat=", "-p", str(int(pid))],

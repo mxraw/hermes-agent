@@ -801,8 +801,8 @@ def collect_state_db_stats(db_path: Path) -> dict[str, Any]:
 
 def count_db_holders(db_path: Path) -> Optional[int]:
     """Best-effort count of distinct PIDs holding ``db_path`` open (``/proc/*/fd`` on Linux, libproc
-    on macOS); ``None`` on any error or other host, never raises.  Uninspectable processes (other
-    users' without root) are skipped, so this is a lower bound."""
+    on macOS, ``fstat`` on OpenBSD); ``None`` on any error or other host, never raises.
+    Uninspectable processes (other users' without root) are skipped, so this is a lower bound."""
     try:
         target = os.path.realpath(str(db_path))
         if sys.platform == "darwin":
@@ -811,6 +811,9 @@ def count_db_holders(db_path: Path) -> Optional[int]:
             st = os.stat(target)
             identity = (st.st_dev, st.st_ino)
             return len({pid for pid, _fd, _path, ident in darwinfds.iter_darwin_fd_targets() if ident == identity})
+        if sys.platform.startswith("openbsd"):
+            from persistence.sqlite._state.holders import _openbsd_fstat_holder_pids
+            return len(_openbsd_fstat_holder_pids(target, None))
         if not sys.platform.startswith("linux"):
             return None
         return len({pid for pid, link, _fd_path in _iter_proc_fd_targets() if link == target})
