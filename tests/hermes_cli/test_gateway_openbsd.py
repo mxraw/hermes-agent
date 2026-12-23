@@ -1997,3 +1997,23 @@ def test_openbsd_rcctl_stop_failure_is_not_swallowed(monkeypatch):
     monkeypatch.setattr(gw.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=1))
     with pytest.raises(gateway_openbsd.RcctlError):
         gw._stop_installed_service(False)
+
+def test_openbsd_rc_d_stop_reports_service_name(monkeypatch, capsys):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *args, **kwargs: None)
+    monkeypatch.setattr("hermes_cli.gateway_profile_lifecycle.profile_lifecycle",
+                        lambda *args, **kwargs: False)
+    monkeypatch.setattr(gw, "find_gateway_pids", lambda: [123])
+    monkeypatch.setattr(gw, "_served_by_another_host_gateway", lambda: None)
+    monkeypatch.setattr(gw, "named_profile_served_by_running_multiplexer", lambda: False)
+    monkeypatch.setattr("hermes_cli.gateway_lifecycle_guards.refuse_while_sessions_live",
+                        lambda *args, **kwargs: None)
+    monkeypatch.setattr(gw, "_dispatch_via_service_manager_if_s6", lambda *args, **kwargs: False)
+    monkeypatch.setattr(gw, "_stop_installed_service", lambda system: True)
+    monkeypatch.setattr(gw, "is_openbsd", lambda: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    gw._cmd_stop(SimpleNamespace(all=False, system=False))
+    assert "✓ Stopped hermes_gateway service" in capsys.readouterr().out
