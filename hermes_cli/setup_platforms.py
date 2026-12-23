@@ -289,7 +289,16 @@ def _restart_running_gateway(any_messaging: bool, supports_systemd: bool) -> Non
         print_error(f"  Restart failed: {e}")
         _print_system_scope_remediation("restart")
     except Exception as e:
-        print_error(f"  Restart failed: {e}")
+        from hermes_cli.gateway_command_errors import explain_service_failure
+        from hermes_cli.setup import print_info
+
+        lines = explain_service_failure(e)
+        if lines is None:
+            print_error(f"  Restart failed: {e}")
+        else:
+            print_error(f"  {lines[0]}")
+            for line in lines[1:]:
+                print_info(f"  {line}")
 
 
 def setup_gateway(config: dict):
