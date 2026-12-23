@@ -1782,10 +1782,42 @@ def test_openbsd_install_skips_crontab_when_rc_d_installed(monkeypatch, capsys):
     from hermes_cli import gateway_openbsd
 
     monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_enabled", lambda *args, **kwargs: True)
     monkeypatch.setattr(gw, "_openbsd_scope",
                         lambda *args, **kwargs: pytest.fail("must not write a crontab boot line"))
     gw._install_openbsd_from_cli(system=False, start_now=False)
     assert "OpenBSD rc.d service already installed" in capsys.readouterr().out
+
+
+def test_openbsd_install_enables_disabled_rc_d_service(monkeypatch, capsys):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+    from types import SimpleNamespace
+
+    calls = []
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_enabled", lambda *args, **kwargs: False)
+    monkeypatch.setattr(gateway_openbsd, "rcctl_service_command",
+                        lambda verb, root=False: ["rcctl", verb, "hermes_gateway"])
+    monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gw.subprocess, "run",
+                        lambda args, **kwargs: calls.append(args) or SimpleNamespace(returncode=0))
+    gw._install_openbsd_from_cli(system=False, start_now=False, start_on_login=True)
+    assert calls == [["rcctl", "enable", "hermes_gateway"]]
+    assert "Enabled OpenBSD rc.d service" in capsys.readouterr().out
+
+
+def test_openbsd_install_disables_enabled_rc_d_service(monkeypatch):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_openbsd
+
+    calls = []
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_installed", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gateway_openbsd, "rc_d_service_enabled", lambda *args, **kwargs: True)
+    monkeypatch.setattr(gw, "_openbsd_disable_login_service",
+                        lambda system: calls.append(("disable", system)))
+    gw._install_openbsd_from_cli(system=False, start_now=False, start_on_login=False)
+    assert calls == [("disable", False)]
 
 
 def test_openbsd_rc_d_service_recognized_by_status_doctor_and_setup(monkeypatch, capsys, tmp_path):
