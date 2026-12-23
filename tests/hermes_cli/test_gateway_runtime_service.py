@@ -585,6 +585,8 @@ def test_bsd_python_reaches_the_unmanaged_start(tmp_path, monkeypatch, platform)
     home.mkdir(mode=0o700)
     spawned = []
     monkeypatch.setattr(service.sys, "platform", platform)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: False)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.boot_line_profile", lambda *args, **kwargs: None)
     monkeypatch.setattr(service, "_run", lambda *a, **k: pytest.fail(f"no supervisor to query on {platform}"))
     monkeypatch.setattr(runtime, "discover_gateway_endpoint", lambda *a, **k: runtime.GatewayDiscovery("absent"))
     monkeypatch.setattr(start, "spawn_unmanaged_gateway", lambda target, **k: spawned.append(Path(target)))
