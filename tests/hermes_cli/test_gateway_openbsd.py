@@ -2014,6 +2014,20 @@ def test_openbsd_stop_does_not_swallow_root_error(monkeypatch):
     with pytest.raises(gw.SystemScopeRequiresRootError):
         gw._stop_installed_service(True)
 
+def test_gateway_list_shows_rc_d_supervision(monkeypatch, capsys, tmp_path):
+    from types import SimpleNamespace
+    import hermes_cli.gateway as gw
+    from hermes_cli import profiles
+
+    fake = SimpleNamespace(name="default", path=tmp_path, gateway_running=True)
+    monkeypatch.setattr(profiles, "list_profiles", lambda: [fake])
+    monkeypatch.setattr(profiles, "get_active_profile_name", lambda: "default")
+    monkeypatch.setattr(profiles, "_openbsd_rc_d_gateway_running", lambda: True)
+    monkeypatch.setattr("gateway.status.get_running_pid", lambda *args, **kwargs: None)
+    gw._gateway_list()
+    assert "supervised by OpenBSD rc.d" in capsys.readouterr().out
+
+
 def test_openbsd_rc_d_gateway_marks_default_profile_running(monkeypatch, tmp_path):
     from hermes_cli import profiles, gateway_openbsd
 

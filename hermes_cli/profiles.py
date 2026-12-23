@@ -770,7 +770,8 @@ def _check_gateway_running(profile_dir: Path) -> bool:
 def _openbsd_rc_d_gateway_running() -> bool:
     """True when the packaged OpenBSD rc.d service supervises the gateway."""
     try:
-        from hermes_cli.gateway import is_container, is_openbsd
+        from hermes_cli.gateway import is_openbsd
+        from hermes_constants import is_container
         if not (is_openbsd() and not is_container()):
             return False
         from hermes_cli.gateway_openbsd import rc_d_service_installed, rc_d_service_running
