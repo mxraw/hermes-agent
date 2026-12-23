@@ -66,17 +66,7 @@ def rc_d_service_running(run: Callable | None = None, timeout: float = CRONTAB_T
 
 def rc_d_service_home(run: Callable | None = None, timeout: float = CRONTAB_TIMEOUT) -> Path | None:
     """HERMES_HOME served by the packaged rc.d(8) service, when it can be determined."""
-    import pwd
-    runner = run or subprocess.run
-    home = None
-    try:
-        result = runner(["rcctl", "get", RCD_SERVICE, "user"], capture_output=True, text=True,
-                        encoding="utf-8", errors="replace", timeout=timeout, check=False)
-        user = (result.stdout or "").strip()
-        if result.returncode == 0 and user:
-            home = Path(pwd.getpwnam(user).pw_dir) / ".hermes"
-    except (KeyError, OSError, subprocess.SubprocessError):
-        pass
+    home = Path("/var/hermes/.hermes")
     for path in _RC_CONF_PATHS:
         try:
             lines = path.read_text().splitlines()
