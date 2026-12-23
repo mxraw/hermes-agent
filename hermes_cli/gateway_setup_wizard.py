@@ -500,6 +500,15 @@ _WIZARD_NO_SERVICE_LINES = {
 }
 
 
+def _wizard_warn_disabled_rc_d_boot() -> None:
+    if _gw()._service_backend() != "openbsd":
+        return
+    from hermes_cli.gateway_openbsd import rc_d_service_enabled, rc_d_service_installed
+    if rc_d_service_installed() and not rc_d_service_enabled():
+        _gw().print_warning("OpenBSD rc.d service is not enabled at boot.")
+        _gw().print_info("  Enable it: doas rcctl enable hermes_gateway")
+
+
 def _wizard_service_status_block() -> None:
     """Pre-platform service status: warnings, then offer to start an installed-but-stopped service."""
     print()
@@ -516,13 +525,10 @@ def _wizard_service_status_block() -> None:
 
     if service_installed and service_running:
         _gw().print_success("Gateway service is installed and running.")
+        _wizard_warn_disabled_rc_d_boot()
     elif service_installed:
         _gw().print_warning("Gateway service is installed but not running.")
-        if _gw()._service_backend() == "openbsd":
-            from hermes_cli.gateway_openbsd import rc_d_service_enabled, rc_d_service_installed
-            if rc_d_service_installed() and not rc_d_service_enabled():
-                _gw().print_warning("OpenBSD rc.d service is not enabled at boot.")
-                _gw().print_info("  Enable it: doas rcctl enable hermes_gateway")
+        _wizard_warn_disabled_rc_d_boot()
         _wizard_offer_service_action("start", "  Start it now?", "Failed to start", windows=False)
     else:
         _gw().print_info("Gateway service is not installed yet.")

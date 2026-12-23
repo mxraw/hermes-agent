@@ -2303,3 +2303,24 @@ def test_openbsd_install_enable_failure_reports_rcctl_stderr(monkeypatch):
                             command, 1, stderr="doas: Operation not permitted"))
     with pytest.raises(RcctlError, match="Operation not permitted"):
         gw._install_openbsd_from_cli(system=False, start_now=False, start_on_login=True)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_wizard_service_status_hints_disabled_rc_d_boot_when_running(monkeypatch, capsys, enabled):
+    import hermes_cli.gateway as gw
+    from hermes_cli import gateway_setup_wizard as wizard
+
+    monkeypatch.setattr(wizard, "_gw", lambda: gw)
+    monkeypatch.setattr(gw, "_is_service_installed", lambda: True)
+    monkeypatch.setattr(gw, "_is_service_running", lambda: True)
+    monkeypatch.setattr(gw, "_service_backend", lambda: "openbsd")
+    monkeypatch.setattr(gw, "supports_systemd_services", lambda: False)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_installed", lambda: True)
+    monkeypatch.setattr("hermes_cli.gateway_openbsd.rc_d_service_enabled", lambda: enabled)
+    monkeypatch.setattr(wizard, "_wizard_offer_service_action",
+                        lambda *args, **kwargs: pytest.fail("running service must not offer start"))
+    wizard._wizard_service_status_block()
+    out = capsys.readouterr().out
+    assert "Gateway service is installed and running." in out
+    assert ("not enabled at boot" in out) is (not enabled)
+    assert ("doas rcctl enable hermes_gateway" in out) is (not enabled)
