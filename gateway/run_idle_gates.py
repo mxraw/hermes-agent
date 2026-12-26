@@ -38,7 +38,7 @@ def state_db_signature(home: Path) -> tuple:
         except OSError:
             sig.append(None)
         else:
-            sig.append((st.st_ino, st.st_mtime_ns, st.st_size))
+            sig.append(file_signature(st))
     return tuple(sig)
 
 
