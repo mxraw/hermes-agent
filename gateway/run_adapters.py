@@ -567,6 +567,7 @@ class GatewayAdapterLifecycleMixin(GatewaySecondaryReconnectMixin):
             _process_takes_profile = False
         # In-flight dispatches by session id: a handoff is a FULL agent turn, so never process inline.
         inflight: dict[str, asyncio.Task] = {}
+        empty_cache: dict[str, tuple[tuple, float]] = {}
 
         async def _dispatch(row, session_id, store, profile_name) -> None:
             """Run one claimed handoff to a terminal state, off the poll path."""
@@ -590,7 +591,16 @@ class GatewayAdapterLifecycleMixin(GatewaySecondaryReconnectMixin):
             store = getattr(self, "persistence", None)
             if store is None:
                 return
+            db_path = getattr(store, "store_path", None)
+            key = str(db_path) if db_path is not None else ""
+            sig = state_db_signature(Path(db_path).parent) if db_path is not None else None
+            if sig is not None:
+                cached = empty_cache.get(key)
+                if cached is not None and cached[0] == sig and time.monotonic() - cached[1] < 60.0:
+                    return
             pending = await store.aio.coordination.list_pending_handoffs()
+            if not pending and sig is not None:
+                empty_cache[key] = (sig, time.monotonic())
             for handoff in pending:
                 session_id = handoff.session_id
                 if not session_id or session_id in inflight:

@@ -29,6 +29,19 @@ def store_files(profile_home: Path) -> tuple[Path, Path]:
     return db, db.with_name(f"{db.name}-wal")
 
 
+def state_db_signature(home: Path) -> tuple:
+    """Cheap state.db/WAL change detector."""
+    sig = []
+    for name in ("state.db", "state.db-wal"):
+        try:
+            st = (Path(home) / name).stat()
+        except OSError:
+            sig.append(None)
+        else:
+            sig.append((st.st_ino, st.st_mtime_ns, st.st_size))
+    return tuple(sig)
+
+
 def _profile_session_db_probe(profile_home: Path) -> Optional[Any]:
     """The goals-cached store handle for *profile_home*; None when unavailable."""
     from hermes_cli.goals.manager import _get_session_db
