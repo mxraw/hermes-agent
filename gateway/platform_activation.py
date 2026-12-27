@@ -12,7 +12,8 @@ configuring that platform, so they materialize only names with *activation evide
   ``wecom_callback`` (registered by the ``wecom`` plugin);
 * an env var (process env, the profile ``.env``, or the active secret scope) under the platform's
   prefix (``TELEGRAM_*``, ``GOOGLE_CHAT_*``) or named in its manifest ``requires_env``
-  (``TWILIO_*`` for sms);
+  (``TWILIO_*`` for sms), excluding authorization-only policy vars (``*_ALLOW_ALL_USERS``,
+  ``*_ALLOWED_USERS``, dm/group policies);
 * a credential-pool record for it in the profile ``auth.json`` (Photon stores project creds there).
 
 The rule over-approximates on purpose: a false positive costs one import, a false negative would
@@ -83,6 +84,20 @@ def _matches(name: str, candidates: Iterable[str]) -> bool:
     return any(c.lower() == lowered or c.lower().startswith(lowered + "_") for c in candidates)
 
 
+# Authorization policy env vars configure who may use a platform; alone they do not make one
+# connectable. A profile that only inherits e.g. ``MARMOT_ALLOW_ALL_USERS`` from the process env
+# must not import or enable that platform.
+_POLICY_ENV_SUFFIXES = (
+    "_ALLOW_ALL_USERS", "_ALLOWED_USERS", "_ALLOWED_CHATS", "_GROUP_ALLOWED_CHATS",
+    "_ALLOW_BOTS", "_DM_POLICY", "_GROUP_POLICY",
+)
+
+
+def _non_policy_env_names(home: Optional[Path]) -> set[str]:
+    return {name for name in _env_names(home)
+            if not name.upper().endswith(_POLICY_ENV_SUFFIXES)}
+
+
 def _legacy_gateway_json_names(home: Path) -> set[str]:
     try:
         with open(home / "gateway.json", encoding="utf-8-sig") as handle:
@@ -118,7 +133,7 @@ def activation_predicate(
     blocks = _yaml_block_names(yaml_cfg) | {str(getattr(n, "value", n)) for n in platform_names}
     if home is not None:
         blocks |= _legacy_gateway_json_names(home)
-    env = _env_names(home)
+    env = _non_policy_env_names(home)
     upper_env = {e.upper() for e in env}
     pools = _credential_pool_names(home)
 

@@ -56,6 +56,13 @@ def test_unconfigured_profile_imports_no_platform_adapter(tmp_path):
     assert {"discord", "telegram", "google_chat", "slack"} <= set(result["registered"])
 
 
+def test_policy_only_env_is_not_activation_evidence(tmp_path):
+    result = _load(tmp_path, env={"TELEGRAM_ALLOW_ALL_USERS": "1"},
+                   dotenv="MARMOT_ALLOW_ALL_USERS=true\n")
+    assert result["enabled"] == []
+    assert result["adapters"] == [], f"policy-only env imported adapters: {result['adapters']}"
+
+
 @pytest.mark.parametrize("case", ["env", "dotenv", "manifest_env"])
 def test_configured_platform_still_enabled_and_only_it_is_imported(tmp_path, case):
     kwargs, want, module = {
