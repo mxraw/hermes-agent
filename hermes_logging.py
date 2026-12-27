@@ -10,6 +10,7 @@ import atexit
 import contextlib
 import copy
 import errno
+import functools
 import io
 import logging
 import os
@@ -671,6 +672,14 @@ def _new_file_handler(
 _PROFILE_LIVENESS_RECHECK_S = 2.0
 
 
+@functools.lru_cache(maxsize=128)
+def _resolved_record_home(raw_home: str) -> Optional[Path]:
+    try:
+        return Path(raw_home).expanduser().resolve()
+    except (TypeError, ValueError, OSError):
+        return None
+
+
 class _ProfileRoutingFileHandler(logging.Handler):
     """Route queued records to the log file for their Hermes home.
 
@@ -700,11 +709,8 @@ class _ProfileRoutingFileHandler(logging.Handler):
 
     def _home_for_record(self, record: logging.LogRecord) -> Path:
         raw_home = getattr(record, "hermes_home", "")
-        try:
-            candidate = Path(raw_home).expanduser().resolve()
-        except (TypeError, ValueError, OSError):
-            candidate = self._default_home
-        if candidate == self._default_home or candidate not in self._profile_homes:
+        candidate = _resolved_record_home(os.fspath(raw_home)) if isinstance(raw_home, (str, os.PathLike)) else None
+        if candidate is None or candidate == self._default_home or candidate not in self._profile_homes:
             return self._default_home
         last = self._liveness_checked_at.get(candidate)
         if last is None or _monotonic() - last >= _PROFILE_LIVENESS_RECHECK_S:

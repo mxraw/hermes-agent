@@ -1154,6 +1154,35 @@ def test_profile_router_close_is_never_undone_by_a_record_in_flight(hermes_home,
     assert all(handler.stream is None for handler in built), "a handler built after close leaked its fd"
 
 
+def test_profile_router_caches_resolved_home_per_raw_home(hermes_home, monkeypatch):
+    profile = hermes_home / "profiles" / "cached-home"
+    (profile / "logs").mkdir(parents=True)
+    hermes_home.joinpath("logs").mkdir(exist_ok=True)
+    existing = RotatingFileHandler(str(hermes_home / "logs" / "agent.log"), encoding="utf-8")
+    router = hermes_logging._ProfileRoutingFileHandler(existing, [profile])
+    existing.close()
+    expected = profile.resolve()
+    hermes_logging._resolved_record_home.cache_clear()
+    calls = []
+    real_resolve = Path.resolve
+
+    def counting_resolve(self, *args, **kwargs):
+        calls.append(self)
+        return real_resolve(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", counting_resolve)
+    try:
+        record = logging.LogRecord("cached", logging.INFO, __file__, 1, "hi", None, None)
+        record.hermes_home = str(profile)
+        assert router._home_for_record(record) == expected
+        after_first = len(calls)
+        assert router._home_for_record(record) == expected
+        assert len(calls) == after_first, "repeated records must reuse the cached resolved home"
+    finally:
+        router.close()
+        hermes_logging._resolved_record_home.cache_clear()
+
+
 def test_quiet_noisy_loggers_covers_httpx2():
     """mcp SDK >= 2.0 rides on ``httpx2``, whose INFO request lines interpolate the
     full URL (query credentials included) — it must be pinned at WARNING like httpx
