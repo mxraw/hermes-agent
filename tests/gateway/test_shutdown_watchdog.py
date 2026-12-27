@@ -38,6 +38,21 @@ def test_resolve_shutdown_watchdog_delay_adds_grace():
     assert resolve_shutdown_watchdog_delay(10, grace_s=5) == 15.0
 
 
+def test_write_loop_heartbeat_skips_fsync(tmp_path):
+    calls = []
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(
+        shutdown_watchdog_module,
+        "atomic_json_write",
+        lambda path, payload, **kwargs: calls.append(kwargs),
+    )
+    try:
+        write_loop_heartbeat(home=tmp_path)
+    finally:
+        monkeypatch.undo()
+    assert calls and calls[0].get("fsync") is False
+
+
 def test_arm_shutdown_watchdog_fires_with_dump_and_exit(tmp_path):
     done = threading.Event()
     fired = threading.Event()
