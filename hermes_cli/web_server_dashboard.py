@@ -940,7 +940,7 @@ def _merged_plugins_hub(force_refresh: bool = False) -> dict[str, Any]:
         _read_manifest as _read_plugin_manifest_at,
     )
     from hermes_cli.plugins_cmd_catalog import removed_annotation
-    from hermes_cli.plugin_catalog import resolved_removed_entries
+    from hermes_cli.plugin_catalog import cached_removed_entries
 
     dashboard_list = _get_dashboard_plugins()
     dash_by_name = {str(p["name"]): p for p in dashboard_list}
@@ -950,9 +950,9 @@ def _merged_plugins_hub(force_refresh: bool = False) -> dict[str, Any]:
     plugins_root_resolved = (get_hermes_home() / "plugins").resolve()
     rows: list[dict[str, Any]] = []
 
-    # One kill-list resolution for the whole rebuild: resolving per row costs a live-catalog
-    # fetch per installed plugin when the catalog host is slow or unreachable.
-    removed_entries = resolved_removed_entries()
+    # Read the cached live catalog: a live fetch here can block a dashboard request for up to
+    # the 60s download deadline when the catalog host is slow or unreachable.
+    removed_entries = cached_removed_entries()
     active = _category_active_names()
 
     entries = _discover_all_plugins()

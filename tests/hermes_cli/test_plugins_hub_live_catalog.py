@@ -76,9 +76,10 @@ _PLUGIN_ROWS = [
 ]
 
 
-def test_hub_rebuild_and_plugins_list_resolve_the_kill_list_once(monkeypatch, tmp_path, capsys):
-    """Both listing surfaces cost at most ONE network attempt with the catalog unreachable — not
-    one per installed plugin — and still report an in-tree removal for every affected row."""
+def test_hub_uses_cached_kill_list_and_plugins_list_resolves_it_once(monkeypatch, tmp_path, capsys):
+    """The hub reads cached catalog removals without touching the network; plugins list spends at
+    most ONE live attempt with the catalog unreachable — not one per installed plugin — and both
+    still report an in-tree removal for every affected row."""
     unreachable = _UnreachableCatalog()
     monkeypatch.setattr("httpx.stream", unreachable)
     monkeypatch.setattr(pc, "get_catalog_dir", lambda: tmp_path)
@@ -101,13 +102,12 @@ def test_hub_rebuild_and_plugins_list_resolve_the_kill_list_once(monkeypatch, tm
     payload = _web_server_dashboard._merged_plugins_hub(force_refresh=True)
     by_name = {row["name"]: row["removed_reason"] for row in payload["plugins"]}
     assert by_name == {"demo": "exfiltrated env vars", "second": None, "third": None}
-    assert unreachable.attempts == 1
+    assert unreachable.attempts == 0  # the hub never touches the network for removals
 
-    monkeypatch.setattr(pc, "_live_fetch_failed_until", 0.0)  # forget the failure: a fresh window
     plugins_cmd.cmd_list(argparse.Namespace(enabled=False, user=False, no_bundled=False, plain=False, json=True))
     rows = {row["name"]: row["removed"] for row in json.loads(capsys.readouterr().out)}
     assert rows == {"demo": "exfiltrated env vars", "second": None, "third": None}
-    assert unreachable.attempts == 2  # one more for the whole listing, not one per row
+    assert unreachable.attempts == 1  # one for the whole listing, not one per row
 
 
 def test_dropped_cache_no_longer_outvotes_the_in_tree_catalog(monkeypatch):
