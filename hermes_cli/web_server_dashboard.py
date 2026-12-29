@@ -2,6 +2,7 @@
 """
 
 import asyncio
+import concurrent.futures
 import logging
 import json
 import os
@@ -831,6 +832,9 @@ _PLUGINS_HUB_CACHE_TTL_SECONDS = 5.0
 _plugins_hub_cache: dict[str, dict[str, Any]] = {}
 _plugins_hub_cache_expires_at: dict[str, float] = {}
 _plugins_hub_cache_lock = threading.Lock()
+# One rebuild per home cache key at a time: concurrent dashboard fetches would otherwise all
+# miss the cache and run the full (seconds-long) scan in parallel, pinning the default executor.
+_plugins_hub_inflight: dict[str, concurrent.futures.Future] = {}
 
 
 def _invalidate_plugins_hub_cache() -> None:
@@ -907,6 +911,49 @@ def _plugin_runtime_status(aliases: set, enabled_set: set, disabled_set: set) ->
 
 
 def _merged_plugins_hub(force_refresh: bool = False) -> dict[str, Any]:
+    """Memoized, single-flight entry point for :func:`_build_merged_plugins_hub_payload`."""
+    from hermes_cli.config import get_hermes_home
+    from hermes_constants import hermes_home_key
+
+    cache_key = hermes_home_key(get_hermes_home())
+    owner: Optional[concurrent.futures.Future] = None
+    with _plugins_hub_cache_lock:
+        if not force_refresh:
+            cached = _plugins_hub_cache.get(cache_key)
+            if cached is not None and time.monotonic() < _plugins_hub_cache_expires_at.get(cache_key, 0.0):
+                return cached
+            inflight = _plugins_hub_inflight.get(cache_key)
+            if inflight is not None:
+                waiter = inflight
+            else:
+                waiter = concurrent.futures.Future()
+                _plugins_hub_inflight[cache_key] = waiter
+                owner = waiter
+        else:
+            waiter = None
+    if owner is None and waiter is not None:
+        return waiter.result()
+
+    try:
+        payload = _build_merged_plugins_hub_payload()
+    except BaseException as exc:
+        if owner is not None:
+            with _plugins_hub_cache_lock:
+                if _plugins_hub_inflight.get(cache_key) is owner:
+                    _plugins_hub_inflight.pop(cache_key, None)
+                owner.set_exception(exc)
+        raise
+    with _plugins_hub_cache_lock:
+        _plugins_hub_cache[cache_key] = payload
+        _plugins_hub_cache_expires_at[cache_key] = time.monotonic() + _PLUGINS_HUB_CACHE_TTL_SECONDS
+        if owner is not None:
+            if _plugins_hub_inflight.get(cache_key) is owner:
+                _plugins_hub_inflight.pop(cache_key, None)
+            owner.set_result(payload)
+    return payload
+
+
+def _build_merged_plugins_hub_payload() -> dict[str, Any]:
     """Agent discovery + dashboard manifests + provider picker metadata.
 
     IMPORTANT: powers a dashboard request path, so it must stay read-only and cheap — never
@@ -917,15 +964,6 @@ def _merged_plugins_hub(force_refresh: bool = False) -> dict[str, Any]:
     from hermes_cli.web_server_memory import _discover_memory_provider_statuses, _normalize_memory_provider_name
     from hermes_cli.web_server import _get_dashboard_plugins
     from hermes_cli.config import get_hermes_home, load_config
-    from hermes_constants import hermes_home_key
-
-    cache_key = hermes_home_key(get_hermes_home())
-    now = time.monotonic()
-    if not force_refresh:
-        with _plugins_hub_cache_lock:
-            cached = _plugins_hub_cache.get(cache_key)
-            if cached is not None and now < _plugins_hub_cache_expires_at.get(cache_key, 0.0):
-                return cached
 
     started_at = time.monotonic()
     from hermes_cli.plugins_cmd import (
@@ -1018,9 +1056,6 @@ def _merged_plugins_hub(force_refresh: bool = False) -> dict[str, Any]:
         _log.info(
             "plugins/hub rebuilt in %.3fs (plugins=%d memory_options=%d)", duration, len(rows), len(memory_providers)
         )
-    with _plugins_hub_cache_lock:
-        _plugins_hub_cache[cache_key] = payload
-        _plugins_hub_cache_expires_at[cache_key] = time.monotonic() + _PLUGINS_HUB_CACHE_TTL_SECONDS
     return payload
 
 
