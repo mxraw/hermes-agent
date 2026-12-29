@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -171,3 +172,100 @@ def test_plugin_install_endpoint_invalidates_hub_cache(monkeypatch):
 
     _web_server_dashboard._merged_plugins_hub()
     assert calls["discover"] == 2
+
+
+def test_plugins_hub_coalesces_concurrent_rebuilds(monkeypatch):
+    """Concurrent dashboard requests share one rebuild instead of all rebuilding in parallel."""
+    tools_registry.invalidate_check_fn_cache()
+    _web_server_dashboard._invalidate_plugins_hub_cache()
+
+    calls = {"count": 0}
+    started = threading.Event()
+    release = threading.Event()
+
+    def discover_all_plugins():
+        calls["count"] += 1
+        started.set()
+        assert release.wait(timeout=5)
+        return list(_PLUGIN_ROW)
+
+    _patch_minimal_hub_dependencies(
+        monkeypatch,
+        check_fn=lambda: True,
+        discover_all_plugins=discover_all_plugins,
+    )
+
+    barrier = threading.Barrier(4)
+    results = []
+    errors = []
+
+    def worker():
+        barrier.wait()
+        try:
+            results.append(_web_server_dashboard._merged_plugins_hub())
+        except BaseException as exc:  # pragma: no cover - asserted below
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    assert started.wait(timeout=5)
+    time.sleep(0.1)  # let the other callers join the in-flight rebuild
+    release.set()
+    for thread in threads:
+        thread.join(timeout=5)
+        assert not thread.is_alive()
+
+    assert not errors
+    assert calls["count"] == 1
+    assert len(results) == 4
+    assert all(result == results[0] for result in results)
+    assert not _web_server_dashboard._plugins_hub_inflight
+
+
+def test_plugins_hub_inflight_failure_reaches_all_waiters(monkeypatch):
+    """A failed rebuild wakes every waiter with the same error and clears the in-flight slot."""
+    tools_registry.invalidate_check_fn_cache()
+    _web_server_dashboard._invalidate_plugins_hub_cache()
+
+    calls = {"count": 0}
+    started = threading.Event()
+    release = threading.Event()
+
+    def discover_all_plugins():
+        calls["count"] += 1
+        started.set()
+        assert release.wait(timeout=5)
+        raise RuntimeError("discovery exploded")
+
+    _patch_minimal_hub_dependencies(
+        monkeypatch,
+        check_fn=lambda: True,
+        discover_all_plugins=discover_all_plugins,
+    )
+
+    barrier = threading.Barrier(3)
+    errors = []
+
+    def worker():
+        barrier.wait()
+        try:
+            _web_server_dashboard._merged_plugins_hub()
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    assert started.wait(timeout=5)
+    time.sleep(0.1)  # let the other callers join the in-flight rebuild
+    release.set()
+    for thread in threads:
+        thread.join(timeout=5)
+        assert not thread.is_alive()
+
+    assert calls["count"] == 1
+    assert len(errors) == 3
+    assert all(isinstance(exc, RuntimeError) for exc in errors)
+    assert not _web_server_dashboard._plugins_hub_inflight
+    assert not _web_server_dashboard._plugins_hub_cache
